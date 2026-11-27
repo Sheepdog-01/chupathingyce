@@ -775,10 +775,11 @@ TOUCH_ROWS = [
     ("BUTTONS:", "input.touch_style", [("LABELS", "labels"), ("ICONS", "buttons")],
      "Show words, or the controller's buttons.", "desktop"),
 ]
-# then the tablet's own gyroscope (touch_overlay.c through gyro_aim.c's
-# filter), GYRO_ROWS' rows with the touchscreen's own settings
+# then, after the layout's rows (TOUCH_ACTIONS, so that they show without
+# scrolling), the tablet's own gyroscope (touch_overlay.c through
+# gyro_aim.c's filter): GYRO_ROWS' rows with the touchscreen's own settings
 # (input.touch_gyro_*)
-TOUCH_ROWS += [(label, setting.replace("input.gyro_", "input.touch_gyro_"),
+TOUCH_GYRO_ROWS = [(label, setting.replace("input.gyro_", "input.touch_gyro_"),
                 choices, text.replace("controller", "tablet"), "desktop")
                for label, setting, choices, text, _ in GYRO_ROWS]
 # the rows after them that run a function (on a computer): its name, label,
@@ -932,6 +933,7 @@ def _controls_rows() -> tuple:
         extra += _widget(f"{base}/touch_{key}_label",
                          [("type", "text"), ("controller", 1), ("width", 300), ("height", 22), ("text", label),
                           ("font", "ui\\large_ui"), ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
+    settings(TOUCH_GYRO_ROWS, len(TOUCH_ROWS) + len(TOUCH_ACTIONS) + 1)
     # (the settings' labels and helps, by label as the settings screens';
     # the other rows' helps are menu_functions.c's own)
     extra += _strings(f"{base}/labels", labels)
