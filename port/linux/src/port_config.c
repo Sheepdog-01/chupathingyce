@@ -120,6 +120,14 @@ struct config_setting
 	const char *comment;
 };
 
+/* the touch controls: always on a phone; on a computer, only once its
+touchscreen is used (touch_overlay.c), as most have a mouse and keyboard */
+#ifdef HALO_ANDROID
+#define DEFAULT_TOUCH_CONTROLS "\"on\""
+#else
+#define DEFAULT_TOUCH_CONTROLS "\"auto\""
+#endif
+
 /* macOS starts in a window, as its games do */
 #ifdef __APPLE__
 #define DEFAULT_FULLSCREEN "false"
@@ -1066,9 +1074,19 @@ static const struct config_setting config_settings[] =
 	{ "input.hud_buttons", _config_string, "\"classic\"", "HALO_HUD_BUTTONS", _environment_value, _platform_all,
 		"The buttons in a game's prompts (\"Hold X to pick up\"): \"classic\", the\n"
 		"map's own, or \"hd\", input.button_style's flat buttons." },
-	{ "input.touch_controls", _config_string, "\"on\"", "HALO_TOUCH_CONTROLS", _environment_value, _platform_android,
+	{ "input.touch_controls", _config_string, DEFAULT_TOUCH_CONTROLS, "HALO_TOUCH_CONTROLS", _environment_value,
+		_platform_all,
 		"On-screen touch controls: \"on\" or \"off\". \"auto\" shows them only\n"
-		"when no controller is connected." },
+		"when no controller is connected (on a computer: once the touchscreen\n"
+		"is used, until a key, the mouse or a controller is)." },
+	{ "input.touch_size", _config_real, "1.0", "HALO_TOUCH_SIZE", _environment_value, _platform_desktop,
+		"The touch controls' size, from 0.5 to 2." },
+	{ "input.touch_opacity", _config_real, "0.6", "HALO_TOUCH_OPACITY", _environment_value, _platform_desktop,
+		"How solid the touch controls are, from 0.1 to 1." },
+	{ "input.touch_sensitivity", _config_real, "2.0", "HALO_TOUCH_SENSITIVITY", _environment_value,
+		_platform_desktop,
+		"How far a swipe turns the view, from 0.25 to 8, by its length on the\n"
+		"screen." },
 #ifdef HALO_PORT_GYRO_AIM
 	/* gyro aiming (port/linux/src/gyro_aim.c, xinput_sdl.c): the
 	controller's gyroscope, each local player from their own. Off by
@@ -4956,7 +4974,7 @@ static const struct
 	{ "tuning.effects", { "full", "reduced", "minimal", NULL }, NULL },
 	{ "audio.resampling", { "xbox", "sinc", "linear", NULL }, "\"xbox\"" },
 	{ "audio.loudness", { "xbox", "louder", NULL }, "\"xbox\"" },
-	{ "input.touch_controls", { "on", "auto", "off", NULL }, "\"on\"" },
+	{ "input.touch_controls", { "on", "auto", "off", NULL }, DEFAULT_TOUCH_CONTROLS },
 	{ "game.console_log", { "important", "all", "none", NULL }, "\"important\"" },
 	{ "game.move_old_map_folders", { "ask", "yes", "no", NULL }, "\"ask\"" },
 	{ "network.protocol", { "auto", "opence", "delta", NULL }, NULL },

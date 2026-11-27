@@ -114,7 +114,8 @@ static int wheel_direction = 0;
 (halo_linux_mouse_aiming) */
 static Uint64 mouse_aimed_ms = 0;
 static Uint64 stick_aimed_ms = 0;
-/* (and when a touch screen last looked: Android) */
+/* (and when a touch screen last looked: Android, and the desktop's
+on-screen controls) */
 static Uint64 touch_aimed_ms = 0;
 
 /* the right stick's deflection that counts as aiming with it, clear of a
@@ -168,7 +169,7 @@ int halo_linux_mouse_look(short gamepad_index, float *yaw, float *pitch)
 	mouse_pending_y = 0.0f;
 	mouse_polls_unconsumed = 0;
 	pthread_mutex_unlock(&mouse_lock);
-#ifdef HALO_ANDROID
+#if defined(HALO_ANDROID) || defined(HALO_PORT_DESKTOP_TOUCH)
 	/* the touch controls' swipe; it is not the mouse's aiming
 	(halo_linux_mouse_aiming), so a thumb keeps the stick's magnetism */
 	touch_input_look(scale, yaw, pitch);
@@ -234,7 +235,8 @@ static BOOL last_input_seen = FALSE;
 /* (the kind of pad used last, for prompts that never show keys) */
 static int last_pad_scheme = 1;
 /* the touchscreen was used last (the desktop builds': the menus' pointer is
-then its, and the prompts the controller's: sdl_platform.c) */
+then its, and the prompts the controller's: sdl_platform.c; the on-screen
+controls show in a game, with input.touch_controls "auto": touch_overlay.c) */
 static BOOL last_input_touch = FALSE;
 
 int platform_input_scheme(void)
@@ -1241,6 +1243,9 @@ static void keyboard_controls(const struct platform_input_state *input, XINPUT_G
 			(1UL << HALO_KEYBOARD_STRAFE_LEFT) | (1UL << HALO_KEYBOARD_STRAFE_RIGHT) |
 			(1UL << HALO_KEYBOARD_PAUSE) | (1UL << HALO_KEYBOARD_SCOREBOARD);
 	}
+	/* (a key or mouse button held in play: the touch controls hide) */
+	if (held)
+		last_input_touch = FALSE;
 	if (held & (1UL << HALO_KEYBOARD_PAUSE))
 		pad->wButtons |= XINPUT_GAMEPAD_START;
 	if (held & (1UL << HALO_KEYBOARD_SCOREBOARD))
@@ -3122,7 +3127,7 @@ DWORD WINAPI XInputGetState(HANDLE device, PXINPUT_STATE state)
 #endif
 		test_input_gamepad(&state->Gamepad);
 		touch_input_gamepad(&state->Gamepad);
-#ifdef HALO_ANDROID
+#if defined(HALO_ANDROID) || defined(HALO_PORT_DESKTOP_TOUCH)
 		touch_input_controls(&state->Gamepad, input.menus);
 #endif
 #ifdef HALO_GUIDE
