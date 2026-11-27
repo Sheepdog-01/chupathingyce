@@ -20,8 +20,9 @@ They show in a game (no menu or cinematic up), with input.touch_controls
 "on", or "auto" (the default) while the touchscreen was the device used
 last: a desktop with a touchscreen does not show them until it is touched,
 and a key, the mouse or a controller hides them again (xinput_sdl.c).
-They are drawn as labelled circles, the stick as a ring with a thumb pad
-that follows the finger. input.touch_size and input.touch_opacity scale
+They are drawn as labeled circles (with input.touch_style "buttons", the
+controller's buttons, as the prompts draw them by input.button_style), the
+stick as a ring with a thumb pad that follows the finger. input.touch_size and input.touch_opacity scale
 them, and input.touch_sensitivity the swipe (measured by its length on
 the screen, so that a thumb turns the view as far on a tablet as on a
 phone); and input.touch_layout moves, resizes, hides or copies them
@@ -650,7 +651,7 @@ static void draw_stick(float x, float y, float radius)
 	ring(island_x, island_y, island, island * 0.06f, faded(0xFFFFFF60, 1.0f));
 }
 
-/* a circle and its label, shrunk until it fits */
+/* a circle and its label (if any), shrunk until it fits */
 static void draw_labelled(float x, float y, float radius, const char *label, BOOL held)
 {
 	unsigned int fill_top = held ? 0xFFFFFF60 : 0x30343880, fill_bottom = held ? 0xC8CCD060 : 0x0C0E1080;
@@ -664,10 +665,53 @@ static void draw_labelled(float x, float y, float radius, const char *label, BOO
 	ui_overlay_text(UI_FONT_BOLD, size, x, y - size * 0.5f, UI_ALIGN_CENTER, faded(0xFFFFFFFF, 1.0f / 0.6f), label);
 }
 
-/* a button: its circle and its label (Android's) */
+/* input.touch_style "buttons": the controller's button a control
+presses, as the prompts draw it (input.button_style: the Duke's, an Xbox
+pad's, a PlayStation's or a Switch's), or -1 for a control with no glyph
+(the sticks' clicks, the d-pad), which keeps its label */
+static int control_glyph(int kind)
+{
+	static const int glyphs[NUMBER_OF_KINDS] =
+	{
+		UI_BUTTON_A, UI_BUTTON_B, UI_BUTTON_X, UI_BUTTON_Y, UI_BUTTON_RIGHT_TRIGGER, UI_BUTTON_LEFT_TRIGGER,
+		-1, -1, UI_BUTTON_LEFT_SHOULDER, UI_BUTTON_RIGHT_SHOULDER, UI_BUTTON_START, UI_BUTTON_BACK,
+		-1, -1, -1, -1, -1, UI_BUTTON_RIGHT_TRIGGER,
+	};
+	static unsigned long read_at = (unsigned long)-1;
+	static BOOL buttons;
+
+	if (read_at != config_changes())
+	{
+		const char *style = config_string("input.touch_style");
+
+		read_at = config_changes();
+		buttons = style && !strcmp(style, "buttons");
+	}
+	return buttons ? glyphs[kind] : -1;
+}
+
+/* a button: its circle and its label (Android's), or its controller
+button's glyph in the circle */
 static void draw_button(int kind, float x, float y, float radius, BOOL held)
 {
-	draw_labelled(x, y, radius, kinds[kind].label, held);
+	int glyph = control_glyph(kind);
+	float size, width;
+
+	if (glyph < 0)
+	{
+		draw_labelled(x, y, radius, kinds[kind].label, held);
+		return;
+	}
+	draw_labelled(x, y, radius, "", held);
+	size = radius * 1.1f;
+	width = ui_overlay_button_width(glyph, size);
+	/* (a wide glyph, a trigger's or a bumper's, kept within the circle) */
+	if (width > radius * 1.6f)
+	{
+		size *= radius * 1.6f / width;
+		width = radius * 1.6f;
+	}
+	ui_overlay_button(glyph, size, x - width * 0.5f, y - size * 0.5f, faded(0xFFFFFFFF, 1.0f / 0.6f));
 }
 
 
