@@ -24,11 +24,12 @@ They are drawn as labelled circles, the stick as a ring with a thumb pad
 that follows the finger. input.touch_size and input.touch_opacity scale
 them, and input.touch_sensitivity the swipe (measured by its length on
 the screen, so that a thumb turns the view as far on a tablet as on a
-phone);
-and the layout is Android's.
+phone); and input.touch_layout moves, resizes, hides or copies them
+(touch_layout.c; empty, or a mistake: Android's usual layout).
 */
 
 #include "touch_overlay.h"
+#include "touch_layout.h"
 
 #include <string.h>
 
@@ -72,6 +73,10 @@ enum
 	NUMBER_OF_KINDS
 };
 
+/* (touch_layout.c checks a layout by Android's kinds too) */
+_Static_assert(NUMBER_OF_KINDS == TOUCH_LAYOUT_KINDS && _kind_stick == TOUCH_LAYOUT_STICK,
+	"touch_layout.h's kinds are these");
+
 static const struct
 {
 	const char *label;
@@ -103,10 +108,10 @@ static const struct
 	{ "Fire", -1, 5, 255, 239, 39 },
 };
 
-#define GRID_WIDTH 960.0f
-#define GRID_HEIGHT 540.0f
+#define GRID_WIDTH TOUCH_LAYOUT_GRID_WIDTH
+#define GRID_HEIGHT TOUCH_LAYOUT_GRID_HEIGHT
 #define LAYOUT_LINES 480.0f
-#define MAXIMUM_CONTROLS 64
+#define MAXIMUM_CONTROLS TOUCH_LAYOUT_MAXIMUM
 /* the stick's ring catches a finger a little beyond it, and the stick
 rests within this much of its center */
 #define STICK_REACH 1.28f
@@ -119,15 +124,6 @@ controller once a frame (as port/android/host/host_touch.c holds it) */
 #define NUMBER_OF_BUTTONS 15
 #define NUMBER_OF_INPUTS (NUMBER_OF_BUTTONS + 2)
 
-/* a control of the layout: its kind, its place on the grid, its size (a
-scale of its kind's) and whether it shows (Android's layout file can
-move, resize or hide each) */
-struct control
-{
-	int kind;
-	float x, y, size;
-	BOOL shown;
-};
 
 /* a finger the controls hold: the control it went down on (or NO_CONTROL: it
 turns the view), whether it turns the view, where it went down and where it
@@ -156,8 +152,9 @@ struct view
 
 static struct
 {
-	struct control controls[MAXIMUM_CONTROLS];
+	struct touch_layout_control controls[MAXIMUM_CONTROLS];
 	int count;
+	unsigned long layout_read_at;
 	struct finger fingers[MAXIMUM_FINGERS];
 	int finger_count;
 	int scene;
@@ -170,17 +167,17 @@ static struct
 	/* the Hide button's: the controls put away, until Touch is pressed
 	(TouchControls.java's visible, for this run) */
 	BOOL hidden;
-} overlay;
+} overlay = { .layout_read_at = (unsigned long)-1 };
 
 /* ---------- the layout */
 
-/* Android's usual layout, the first time it is needed */
-static void layout_read(void)
+static void release_all(void);
+
+/* Android's usual layout */
+static void layout_defaults(void)
 {
 	int kind;
 
-	if (overlay.count)
-		return;
 	for (kind = 0; kind < NUMBER_OF_KINDS; kind++)
 	{
 		overlay.controls[kind].kind = kind;
@@ -190,6 +187,33 @@ static void layout_read(void)
 		overlay.controls[kind].shown = TRUE;
 	}
 	overlay.count = NUMBER_OF_KINDS;
+}
+
+/* input.touch_layout, when it has changed; empty, or a mistake, gives the
+usual layout */
+static void layout_read(void)
+{
+	struct touch_layout_control before[MAXIMUM_CONTROLS];
+	int before_count = overlay.count;
+	const char *text;
+	int count;
+
+	if (overlay.layout_read_at == config_changes())
+		return;
+	overlay.layout_read_at = config_changes();
+	memcpy(before, overlay.controls, sizeof(before));
+	text = config_string("input.touch_layout");
+	count = touch_layout_parse(text, overlay.controls);
+	if (text && *text && !count)
+		platform_log("touch: input.touch_layout not understood, using the usual layout");
+	if (count)
+		overlay.count = count;
+	else
+		layout_defaults();
+	/* (a finger holds a control by its place in the layout: a layout that
+	changed under it lets everything go) */
+	if (overlay.count != before_count || memcmp(before, overlay.controls, sizeof(before)))
+		release_all();
 }
 
 /* ---------- where things are */
@@ -243,8 +267,8 @@ static BOOL view_get(struct view *view)
 	return TRUE;
 }
 
-static void control_place(const struct view *view, const struct control *control, float *x, float *y,
-	float *radius)
+static void control_place(const struct view *view, const struct touch_layout_control *control, float *x,
+	float *y, float *radius)
 {
 	*x = view->left + control->x * view->width / GRID_WIDTH;
 	*y = control->y * LAYOUT_LINES / GRID_HEIGHT;
@@ -666,7 +690,7 @@ void touch_overlay_render(void)
 		return;
 	for (index = 0; index < overlay.count; index++)
 	{
-		const struct control *control = &overlay.controls[index];
+		const struct touch_layout_control *control = &overlay.controls[index];
 		float x, y, radius;
 		BOOL held = FALSE;
 		int finger;
