@@ -1095,6 +1095,33 @@ static const struct config_setting config_settings[] =
 	{ "input.touch_style", _config_string, "\"labels\"", "HALO_TOUCH_STYLE", _environment_value, _platform_desktop,
 		"The touch buttons: \"labels\" (their words) or \"buttons\" (the\n"
 		"controller's buttons, as input.button_style draws them)." },
+	/* the tablet's own gyroscope with the touch controls (touch_overlay.c,
+	through gyro_aim.c's filter): the controller's input.gyro_* settings,
+	the touchscreen's own */
+	{ "input.touch_gyro_aim", _config_string, "\"false\"", "HALO_TOUCH_GYRO_AIM", _environment_value, _platform_desktop,
+		"Aim by turning a tablet with a gyroscope, while the touch controls\n"
+		"show: \"true\" always, \"zoom\" only while zoomed in with a scope, and\n"
+		"\"false\" never. A controller's gyroscope has input.gyro_aim." },
+	{ "input.touch_gyro_sensitivity_horizontal", _config_real, "1.0", "HALO_TOUCH_GYRO_SENSITIVITY_HORIZONTAL",
+		_environment_value, _platform_desktop,
+		"How far the view turns left and right as the tablet turns. 1 turns\n"
+		"it as far as the tablet turns. From 0.25 to 10." },
+	{ "input.touch_gyro_sensitivity_vertical", _config_real, "1.0", "HALO_TOUCH_GYRO_SENSITIVITY_VERTICAL",
+		_environment_value, _platform_desktop,
+		"How far the view turns up and down as the tablet tilts. From 0.25 to\n"
+		"10." },
+	{ "input.touch_gyro_invert_horizontal", _config_boolean, "false", "HALO_TOUCH_GYRO_INVERT_HORIZONTAL",
+		_environment_value, _platform_desktop, "Turning the tablet right looks left." },
+	{ "input.touch_gyro_invert_vertical", _config_boolean, "false", "HALO_TOUCH_GYRO_INVERT_VERTICAL",
+		_environment_value, _platform_desktop, "Tilting the tablet up looks down." },
+	{ "input.touch_gyro_horizontal_axis", _config_string, "\"yaw\"", "HALO_TOUCH_GYRO_HORIZONTAL_AXIS",
+		_environment_value, _platform_desktop,
+		"What turns the view left and right: \"yaw\", turning the tablet, or\n"
+		"\"roll\", tilting it like a steering wheel." },
+	{ "input.touch_gyro_deadzone", _config_real, "0.75", "HALO_TOUCH_GYRO_DEADZONE", _environment_value,
+		_platform_desktop,
+		"The tablet's motion slower than this many degrees a second does not\n"
+		"turn the view. From 0 to 10." },
 	{ "input.touch_layout", _config_string, "\"\"", "HALO_TOUCH_LAYOUT", _environment_value, _platform_desktop,
 		"Where each touch control is, its size and whether it shows: \"kind,x,y,\n"
 		"size,shown\" for each, between semicolons, on a 960x540 grid. Empty:\n"

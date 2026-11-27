@@ -17,6 +17,7 @@ Main thread only, as the rest of touch_input.c.
 #define TOUCH_OVERLAY_H
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_sensor.h>
 
 /* a finger of the touchscreen, in a game; nonzero if the controls took it
 (they show), zero if it is the menus' (touch_menu.c) */
@@ -60,5 +61,17 @@ IMPORT LAYOUT: menu_functions.c), in Android's layout file's form, picked
 with the system's dialog */
 void touch_overlay_layout_export(void);
 void touch_overlay_layout_import(void);
+
+/* a sensor's reading (sdl_platform.c's events): the tablet's gyroscope, while
+the controls show and input.touch_gyro_aim is on */
+void touch_overlay_sensor(const SDL_SensorEvent *event);
+
+/* the gyroscope's turn since the last read, as the game's yaw (left
+positive) and pitch (up positive) in radians, by input.touch_gyro_*;
+nonzero if it turned (player_control.c, for the touch controls' player, as
+it reads a controller's: halo_linux_gyro_look) */
+int touch_overlay_gyro_look(float *yaw, float *pitch);
+/* input.touch_gyro_aim = "zoom": the turn only while zoomed in */
+int touch_overlay_gyro_zoom_only(void);
 
 #endif

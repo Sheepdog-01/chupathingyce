@@ -63,5 +63,6 @@ def test_scrolling_views_match_menu_functions():
     match = re.search(r"scrolling_views\[\] = \{([^}]*)\}", source)
     assert match, "menu_functions.c has no scrolling_views"
     listed = set(re.findall(r'"([^"]+)"', match.group(1)))
-    wanted = {view for spec in port_settings.SCREENS.values() for view in spec.get("scrolls", ())}
+    wanted = {view for spec in [*port_settings.SCREENS.values(), port_settings.CONTROLS_SPEC]
+              for view in spec.get("scrolls", ())}
     assert listed == wanted

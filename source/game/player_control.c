@@ -1476,6 +1476,36 @@ static void get_local_player_input_blob(
 						}
 					}
 #endif
+#ifdef HALO_PORT_DESKTOP_TOUCH
+					/* port: a tablet's own gyroscope, with the desktop's touch
+					controls (port/linux/src/touch_overlay.c): the touch
+					controls' player's, as the controller's above, by the
+					touchscreen's own settings (input.touch_gyro_*) */
+					if (gamepad_index == 0)
+					{
+						extern int touch_overlay_gyro_look(float *yaw, float *pitch);
+						extern int touch_overlay_gyro_zoom_only(void);
+						float tablet_yaw;
+						float tablet_pitch;
+
+						if (touch_overlay_gyro_look(&tablet_yaw, &tablet_pitch) &&
+							!(control->zoom_level == NONE && touch_overlay_gyro_zoom_only()) &&
+							!console_is_active())
+						{
+							if (player->unit_index != NONE && control->zoom_level != NONE)
+							{
+								real inverse_zoom = 1.f / unit_get_zoom_magnification(
+									player->unit_index,
+									control->zoom_level);
+
+								tablet_yaw *= inverse_zoom;
+								tablet_pitch *= inverse_zoom;
+							}
+							input->facing_delta.yaw += tablet_yaw;
+							input->facing_delta.pitch += tablet_pitch;
+						}
+					}
+#endif
 				}
 				else
 				{

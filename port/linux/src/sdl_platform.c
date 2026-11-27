@@ -4044,6 +4044,10 @@ void platform_pump_events(void)
 			gamepad_button_pressed(event.gbutton.which, event.gbutton.button);
 			break;
 #ifdef HALO_PORT_DESKTOP_TOUCH
+		/* (the tablet's gyroscope, for the touch controls' gyro aim) */
+		case SDL_EVENT_SENSOR_UPDATE:
+			touch_overlay_sensor(&event.sensor);
+			break;
 		/* (the touch layout's editor: B or Back leaves it, when let go of,
 		as Escape does; the controller is otherwise read by polling) */
 		case SDL_EVENT_GAMEPAD_BUTTON_UP:
