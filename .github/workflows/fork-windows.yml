@@ -17,7 +17,7 @@ on:
         description: The branch, tag or commit to build
         type: string
         required: true
-        default: touch-menus-desktop
+        default: desktop-touch-menus
       debug:
         description: Also make the debug build (stops at the first failed check)
         type: boolean
@@ -54,6 +54,16 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\ccache-4.10.2-windows-x86_64\ccache.exe" "$env:RUNNER_TEMP\tools"
           Remove-Item ninja.zip, ccache.zip
           "$env:RUNNER_TEMP\tools" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          # clang 22, as upstream's Windows job has it (2026-11): the image's
+          # LLVM 20 is older than Visual Studio's STL accepts
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -OutFile llvm.exe https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-win64.exe
+          if ((Get-FileHash llvm.exe -Algorithm SHA256).Hash -ne "16E5709785FEF73C854646241C4A92C5CD574318D1B33C63330DD7721903E55C") { throw "llvm.exe: unexpected SHA-256" }
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=$env:RUNNER_TEMP\llvm"
+          Remove-Item llvm.exe
+          & "$env:RUNNER_TEMP\llvm\bin\clang.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "clang 22 did not install" }
+          "$env:RUNNER_TEMP\llvm\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - uses: actions/checkout@v4
         with:
@@ -84,6 +94,13 @@ jobs:
         with:
           path: build/windows/ffmpeg
           key: windows-ffmpeg-${{ hashFiles('tools/ffmpeg_build.py') }}
+
+      # (bgfx's sources, which the configure fetches)
+      - uses: actions/cache@v4
+        with:
+          path: build/bgfx
+          key: bgfx-source-${{ runner.os }}-${{ hashFiles('tools/bgfx_build.py', 'tools/bgfx-patches/**') }}
+          restore-keys: bgfx-source-${{ runner.os }}-
 
       - name: Debug
         if: ${{ inputs.debug }}
