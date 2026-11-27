@@ -21,6 +21,7 @@
     "crypt32",
     "dbghelp",
     "dxguid",
-    "version"
+    "version",
+    "ole32"
   ]
 }

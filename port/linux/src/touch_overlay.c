@@ -37,10 +37,17 @@ layout back, or leave, saving input.touch_layout or not. The editor takes
 the touchscreen, and the menus take no input, until it is left. EXPORT
 LAYOUT and IMPORT LAYOUT write and read Android's layout file
 (touch_layout.c), so a layout goes between the phone and the computer.
+
+The tablet's own gyroscope aims while the controls show, by
+input.touch_gyro_*, the touchscreen's own settings beside the controller's
+input.gyro_* (Controls Setup's TOUCHSCREEN and GAMEPAD pages): each reading
+goes through gyro aiming's filter (gyro_aim.c) and its turn to
+player_control.c, as a controller's does.
 */
 
 #include "touch_overlay.h"
 #include "touch_layout.h"
+#include "gyro_aim.h"
 
 #include <string.h>
 
@@ -60,6 +67,13 @@ LAYOUT and IMPORT LAYOUT write and read Android's layout file
 
 /* (sdl_platform.c) */
 SDL_Window *platform_sdl_window(void);
+#ifdef _WIN32
+/* (port/windows/src/win32_gyro.c: the gyrometer at its fastest, which SDL's
+reading of it is not) */
+int windows_gyro_open(void);
+void windows_gyro_close(void);
+int windows_gyro_take(unsigned long long *times, float *rates, int maximum);
+#endif
 /* (d3d8_gl.c) */
 long halo_screen_width(void);
 BOOL halo_ui_point_to_window(short x, short y, float *window_x, float *window_y);
@@ -986,6 +1000,240 @@ int touch_overlay_event(unsigned int type, const SDL_TouchFingerEvent *finger)
 	return 1;
 }
 
+/* ---------- aiming with the tablet's gyroscope
+
+The sensor is open only while it is used: the controls showing, not put
+away, and input.touch_gyro_aim on. Its rates, about the device's axes, are
+turned into the screen's by how the display is rotated from its natural
+way, which gives gyro_aim.h's axes for a device held in front of you: x to
+the right, y up, z towards you. On Windows the gyrometer is read at its
+fastest (win32_gyro.c): SDL's reading of it comes ten times a second on a
+Surface Pro 9, at gyro_aim.c's longest gap. */
+
+/* (the readings a second, logged while it is used, every few seconds) */
+#define GYRO_RATE_LOG_NS 5000000000ULL
+
+static struct
+{
+	SDL_Sensor *sensor;
+	/* (or Windows' own, win32_gyro.c) */
+	BOOL windows;
+	BOOL tried, subsystem;
+	int rotation;
+	struct gyro_filter filter;
+	Uint64 last_reading;
+	/* the turn since the last read (radians about the screen's axes) */
+	float angle[3];
+	struct gyro_aim_settings settings;
+	unsigned long read_at;
+	/* readings since the rate was last logged, and when */
+	unsigned int readings;
+	Uint64 counted_since;
+} gyro = { .rotation = -1, .read_at = (unsigned long)-1 };
+
+/* input.touch_gyro_*, as gyro_aim.c reads the controller's */
+static void gyro_settings_read(void)
+{
+	if (gyro.read_at == config_changes())
+		return;
+	gyro.read_at = config_changes();
+	gyro_aim_settings_parse(&gyro.settings, config_string("input.touch_gyro_aim"),
+		config_string("input.touch_gyro_horizontal_axis"), config_real("input.touch_gyro_sensitivity_horizontal"),
+		config_real("input.touch_gyro_sensitivity_vertical"), config_boolean("input.touch_gyro_invert_horizontal"),
+		config_boolean("input.touch_gyro_invert_vertical"), config_real("input.touch_gyro_deadzone"));
+}
+
+/* quarter turns counterclockwise the display is from its natural way (0 to
+3): portrait, landscape (its right side up), portrait upside down and
+landscape flipped are a quarter turn apart */
+static int display_rotation(void)
+{
+	SDL_Window *window = platform_sdl_window();
+	SDL_DisplayID display = window ? SDL_GetDisplayForWindow(window) : 0;
+	SDL_DisplayOrientation current, natural;
+	static const int turns[5] = { -1, 1, 3, 0, 2 };
+
+	if (!display)
+		return 0;
+	current = SDL_GetCurrentDisplayOrientation(display);
+	natural = SDL_GetNaturalDisplayOrientation(display);
+	if (current <= SDL_ORIENTATION_UNKNOWN || natural <= SDL_ORIENTATION_UNKNOWN ||
+		current > SDL_ORIENTATION_PORTRAIT_FLIPPED || natural > SDL_ORIENTATION_PORTRAIT_FLIPPED)
+	{
+		return 0;
+	}
+	return (turns[current] - turns[natural] + 4) % 4;
+}
+
+static void gyro_reset(void)
+{
+	gyro_filter_reset(&gyro.filter);
+	gyro.last_reading = 0;
+	gyro.angle[0] = gyro.angle[1] = gyro.angle[2] = 0.0f;
+	gyro.rotation = -1;
+}
+
+static BOOL gyro_wanted(void)
+{
+	gyro_settings_read();
+	return overlay.shown && !overlay.hidden && !overlay.editing && gyro.settings.enabled;
+}
+
+/* opens the gyroscope when it is wanted (once a time, and only if there is
+one), closes it when not */
+static void gyro_update(void)
+{
+	if (!gyro_wanted())
+	{
+		if (gyro.sensor)
+		{
+			SDL_CloseSensor(gyro.sensor);
+			gyro.sensor = NULL;
+		}
+#ifdef _WIN32
+		if (gyro.windows)
+		{
+			windows_gyro_close();
+			gyro.windows = FALSE;
+		}
+#endif
+		if (gyro.tried)
+			gyro_reset();
+		gyro.tried = FALSE;
+		return;
+	}
+	if (gyro.sensor || gyro.windows || gyro.tried)
+		return;
+	gyro.tried = TRUE;
+	gyro.readings = 0;
+	gyro.counted_since = SDL_GetTicksNS();
+	gyro_reset();
+#ifdef _WIN32
+	if ((gyro.windows = windows_gyro_open() != 0))
+	{
+		platform_log("touch: gyro aim on (Windows' gyrometer)");
+		return;
+	}
+#endif
+	if (!gyro.subsystem)
+		gyro.subsystem = SDL_InitSubSystem(SDL_INIT_SENSOR);
+	if (gyro.subsystem)
+	{
+		int count = 0, index;
+		SDL_SensorID *sensors = SDL_GetSensors(&count);
+
+		for (index = 0; sensors && index < count && !gyro.sensor; index++)
+		{
+			if (SDL_GetSensorTypeForID(sensors[index]) == SDL_SENSOR_GYRO)
+				gyro.sensor = SDL_OpenSensor(sensors[index]);
+		}
+		SDL_free(sensors);
+	}
+	if (gyro.sensor)
+		platform_log("touch: gyro aim on (%s)", SDL_GetSensorName(gyro.sensor));
+	else
+		platform_log("touch: gyro aim on, but there is no gyroscope");
+}
+
+/* a reading: rates about the device's axes (radians a second), on
+SDL_GetTicksNS's clock */
+static void gyro_reading(Uint64 timestamp, float x, float y, float z)
+{
+	float rate[3], dt;
+	int rotation;
+
+	if (!gyro_wanted())
+		return;
+	gyro.readings++;
+	if (timestamp - gyro.counted_since >= GYRO_RATE_LOG_NS)
+	{
+		platform_log("touch: gyroscope, %.1f readings a second",
+			(double)gyro.readings * 1e9 / (double)(timestamp - gyro.counted_since));
+		gyro.readings = 0;
+		gyro.counted_since = timestamp;
+	}
+	rotation = display_rotation();
+	if (rotation != gyro.rotation)
+	{
+		gyro_reset();
+		gyro.rotation = rotation;
+	}
+	/* (the rates about the screen's right and up, from the device's x and
+	y, which are the screen's held its natural way; z is the same) */
+	switch (rotation)
+	{
+	default:
+		rate[0] = x;
+		rate[1] = y;
+		break;
+	case 1:
+		rate[0] = -y;
+		rate[1] = x;
+		break;
+	case 2:
+		rate[0] = -x;
+		rate[1] = -y;
+		break;
+	case 3:
+		rate[0] = y;
+		rate[1] = -x;
+		break;
+	}
+	rate[2] = z;
+	dt = gyro.last_reading && timestamp > gyro.last_reading ? (float)(timestamp - gyro.last_reading) * 1e-9f : 0.0f;
+	gyro.last_reading = timestamp;
+	gyro_filter_sample(&gyro.filter, rate, NULL, dt, gyro.settings.deadzone, gyro.angle);
+}
+
+void touch_overlay_sensor(const SDL_SensorEvent *event)
+{
+	if (gyro.sensor && event->which == SDL_GetSensorID(gyro.sensor))
+	{
+		/* (on SDL_GetTicksNS's clock, as Windows' readings are: the sensor's
+		own is not) */
+		gyro_reading(event->timestamp, event->data[0], event->data[1], event->data[2]);
+	}
+}
+
+/* Windows' readings since the last take, in their order */
+static void gyro_take(void)
+{
+#ifdef _WIN32
+	unsigned long long times[16];
+	float rates[16][3];
+	int count, index;
+
+	if (!gyro.windows)
+		return;
+	do
+	{
+		count = windows_gyro_take(times, &rates[0][0], 16);
+		for (index = 0; index < count; index++)
+			gyro_reading(times[index], rates[index][0], rates[index][1], rates[index][2]);
+	} while (count == 16);
+#endif
+}
+
+int touch_overlay_gyro_look(float *yaw, float *pitch)
+{
+	*yaw = *pitch = 0.0f;
+	gyro_take();
+	if (!gyro_wanted())
+	{
+		gyro.angle[0] = gyro.angle[1] = gyro.angle[2] = 0.0f;
+		return 0;
+	}
+	gyro_aim_look(&gyro.settings, gyro.angle, yaw, pitch);
+	gyro.angle[0] = gyro.angle[1] = gyro.angle[2] = 0.0f;
+	return *yaw != 0.0f || *pitch != 0.0f;
+}
+
+int touch_overlay_gyro_zoom_only(void)
+{
+	gyro_settings_read();
+	return gyro.settings.zoom_only;
+}
+
 void touch_overlay_cancel(void)
 {
 	release_all();
@@ -1002,6 +1250,7 @@ void touch_overlay_scene(int scene)
 	if (overlay.shown && !shown)
 		release_all();
 	overlay.shown = shown;
+	gyro_update();
 	file_update();
 }
 
@@ -1317,6 +1566,22 @@ void touch_overlay_layout_export(void)
 
 void touch_overlay_layout_import(void)
 {
+}
+
+void touch_overlay_sensor(const SDL_SensorEvent *event)
+{
+	(void)event;
+}
+
+int touch_overlay_gyro_look(float *yaw, float *pitch)
+{
+	*yaw = *pitch = 0.0f;
+	return 0;
+}
+
+int touch_overlay_gyro_zoom_only(void)
+{
+	return 0;
 }
 
 #endif

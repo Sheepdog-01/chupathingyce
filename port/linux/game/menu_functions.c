@@ -2114,7 +2114,7 @@ static void focus_widget(struct widget_instance *list, struct widget_instance *r
 }
 
 /* A nested list of more rows than fit above the help line (Video Setup's
-INTERFACE, sixteen rows) scrolls: only the views tools/port_settings.py
+INTERFACE, sixteen rows, and Controls Setup's TOUCHSCREEN) scrolls: only the views tools/port_settings.py
 names in "scrolls", listed here (tools/test_settings_layout.py checks the
 two agree). Its rows keep the places the layout gave them, and the window
 shown runs from the list's first row to the last that ends above the help
@@ -2124,7 +2124,7 @@ focus. Every other list, and a scrolling one that fits, keeps the places it
 was made with. */
 #define VIEW_ROWS 128
 #define VIEW_OFF_SCREEN 600
-static char const *const scrolling_views[] = { "interface" };
+static char const *const scrolling_views[] = { "interface", "touch" };
 static struct widget_instance *view_offsets_list;
 static short view_offsets[VIEW_ROWS];
 static char view_scrolled[32];

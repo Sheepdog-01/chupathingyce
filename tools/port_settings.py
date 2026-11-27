@@ -775,6 +775,12 @@ TOUCH_ROWS = [
     ("BUTTONS:", "input.touch_style", [("LABELS", "labels"), ("ICONS", "buttons")],
      "Show words, or the controller's buttons.", "desktop"),
 ]
+# then the tablet's own gyroscope (touch_overlay.c through gyro_aim.c's
+# filter), GYRO_ROWS' rows with the touchscreen's own settings
+# (input.touch_gyro_*)
+TOUCH_ROWS += [(label, setting.replace("input.gyro_", "input.touch_gyro_"),
+                choices, text.replace("controller", "tablet"), "desktop")
+               for label, setting, choices, text, _ in GYRO_ROWS]
 # the rows after them that run a function (on a computer): its name, label,
 # and function (menu_functions.c's, which writes their helps)
 TOUCH_ACTIONS = [
@@ -782,7 +788,10 @@ TOUCH_ACTIONS = [
     ("export", "EXPORT LAYOUT", "port touch layout export"),
     ("import", "IMPORT LAYOUT", "port touch layout import"),
 ]
+# (TOUCHSCREEN's page, more rows than fit above the help line, scrolls:
+# menu_functions.c's views_scroll, as Video Setup's INTERFACE)
 CONTROLS_SPEC = {"screen": "controls_settings_screen", "spacing": 24, "help_top": 368, "help_text": True,
+                 "scrolls": ["touch"],
                  "header": ("header_profile_controls_settings",
                             f"{PE}/controls_setup/header_profile_controls_settings")}
 
@@ -814,7 +823,12 @@ def _controls_rows() -> tuple:
 
     def mark(view: str):
         nonlocal extra
-        rows.append((f"{base}/view_{view}", None, 0))
+        # (a list that scrolls has its mark at the last place whose row ends
+        # above the help line, as _screen's)
+        place = 0
+        if view in CONTROLS_SPEC.get("scrolls", ()):
+            place = (CONTROLS_SPEC["help_top"] - 28 - 73) // CONTROLS_SPEC["spacing"]
+        rows.append((f"{base}/view_{view}", None, place))
         extra += _mark(base, view)
 
     def settings(setting_rows: list, first: int):
