@@ -427,6 +427,8 @@ static char const *const port_function_names[] =
 	/* (the settings screens' nested lists, and Controls Setup's) */
 	"port settings views init", "port settings view", "port settings back", "port settings accept",
 	"port controls init", "port controls defaults", "port controls accept", "port controls closed",
+	/* (its touchscreen page's EDIT LAYOUT, EXPORT LAYOUT and IMPORT LAYOUT) */
+	"port touch layout edit", "port touch layout export", "port touch layout import",
 	/* (SETUP: menu_functions.c) */
 	"port setup open",
 	/* (Network Setup's INSTALL UPDATE: menu_functions.c) */
@@ -3766,6 +3768,10 @@ boolean pc_menu_button_key_cap(
 {
 #ifdef HALO_GAME_BROWSER
 	extern boolean moderation_screen_active(void);
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (xinput_sdl.c) */
+	extern int platform_input_touch_last(void);
+#endif
 	int button = pc_menu_key_cap_button(bitmap_tag_index);
 
 	(void)x0;
@@ -3773,6 +3779,12 @@ boolean pc_menu_button_key_cap(
 	it, not drawn over the screen) */
 	if (button >= 0 && moderation_screen_active())
 		return TRUE;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (by touch, no button to press: the prompt is its word, which a finger
+	taps, as it does the place the button would be) */
+	if (button >= 0 && platform_input_touch_last())
+		return TRUE;
+#endif
 	if (button >= 0)
 	{
 		float size = (float)(y1 - y0) * 0.62f;

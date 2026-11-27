@@ -759,9 +759,10 @@ void invite_prompt_pointer(struct halo_ui_pointer const *pointer);
 void moderation_screen_pointer(struct halo_ui_pointer const *pointer);
 void invite_prompt_render(void);
 #ifdef HALO_PORT_DESKTOP_TOUCH
-/* port: the desktop's on-screen touch controls, over a game
-(port/linux/src/touch_overlay.c) */
+/* port: the desktop's on-screen touch controls, over a game, and their
+layout's editor over the menus (port/linux/src/touch_overlay.c) */
 void touch_overlay_render(void);
+int touch_overlay_editing(void);
 #endif
 #ifdef HALO_GUIDE
 /* port: the Guide (port/linux/game/guide.c), over any screen */
@@ -11050,6 +11051,17 @@ void process_ui_widgets(
 		widget_globals.initialized);
 	widget_globals.current_system_milliseconds = system_milliseconds();
 	widget_pool_log_update();
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* port: the touch controls' layout edited over the menus
+	(port/linux/src/touch_overlay.c), which takes the touchscreen: the menus
+	take nothing meanwhile, not even the mouse */
+	if (touch_overlay_editing())
+	{
+		event_manager_flush();
+
+		return;
+	}
+#endif
 #ifndef HALO_XBOX_CONSOLE
 	ui_widgets_process_mouse();
 	if (ui_widget_port_press_controller != NONE)

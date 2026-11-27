@@ -1,0 +1,7 @@
+{
+  "about": "a touch layout from a file another player shared (Android's layout file) or from config.toml, as touch_layout.c reads both",
+  "harness": "port/linux/tests/touch_layout_fuzz.c",
+  "sources": ["port/linux/src/touch_layout.c"],
+  "flags": ["-std=c11"],
+  "max_len": 12000
+}

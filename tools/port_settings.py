@@ -747,13 +747,41 @@ def _setting_screen(folder: str, spec: dict) -> list:
 # lists, by the two SHOWs (menu_functions.c's "port controls update", which
 # writes the help line too, by the controller's own names for its buttons).
 CONTROLS_SCREEN = "controls_setup"
-CONTROLS_DEVICES = ["KEYBOARD/MOUSE", "GAMEPAD"]
+CONTROLS_DEVICES = ["KEYBOARD/MOUSE", "GAMEPAD", "TOUCHSCREEN"]
 CONTROLLER_PAGES = ["SETTINGS", "BUTTONS"]
 CONTROLLER_PRESETS = ["DEFAULT", "SWAP TRIGGERS", "SWAP A, L TRIGGER", "SWAP B, L TRIGGER", "SWAP B, R STICK",
                       "BUMPER JUMPER", "CUSTOM"]
 # (port/linux/game/menu_functions.c's button_row_actions, in order)
 CONTROLLER_ACTIONS = ["FIRE:", "GRENADE:", "MELEE:", "JUMP:", "ACTION / RELOAD:", "SWITCH WEAPON:",
                       "SWITCH GRENADE:", "FLASHLIGHT:", "CROUCH:", "ZOOM:"]
+# the touchscreen's: the on-screen controls (port/linux/src/touch_overlay.c),
+# then EDIT LAYOUT, which opens their layout's editor over the menus
+# ("port touch layout edit"), and Android's layout file. Android's app draws
+# its own controls and edits their layout itself, so it has the first two
+# alone.
+TOUCH_ROWS = [
+    ("SHOW CONTROLS:", "input.touch_controls", [("AUTO", "auto"), ("ON", "on"), ("OFF", "off")],
+     "AUTO shows the controls once the screen is touched.", "desktop android"),
+    ("MENU SCROLL:", "input.touch_scroll", [("NATURAL", "natural"), ("FOLLOW", "follow")],
+     "FOLLOW moves the choice the way your finger drags.", "desktop android"),
+    ("SIZE:", "input.touch_size", [(f"{percent}%", f"{percent / 100:g}")
+                                   for percent in (50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200)],
+     "Make every control bigger or smaller.", "desktop"),
+    ("OPACITY:", "input.touch_opacity", [(f"{percent}%", f"{percent / 100:g}") for percent in range(10, 101, 10)],
+     "Make the controls more or less see-through.", "desktop"),
+    ("LOOK SENSITIVITY:", "input.touch_sensitivity",
+     [(f"{value:g}", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8)],
+     "How far a swipe turns the view.", "desktop"),
+    ("BUTTONS:", "input.touch_style", [("LABELS", "labels"), ("ICONS", "buttons")],
+     "Show words, or the controller's buttons.", "desktop"),
+]
+# the rows after them that run a function (on a computer): its name, label,
+# and function (menu_functions.c's, which writes their helps)
+TOUCH_ACTIONS = [
+    ("layout", "EDIT LAYOUT", "port touch layout edit"),
+    ("export", "EXPORT LAYOUT", "port touch layout export"),
+    ("import", "IMPORT LAYOUT", "port touch layout import"),
+]
 CONTROLS_SPEC = {"screen": "controls_settings_screen", "spacing": 24, "help_top": 368, "help_text": True,
                  "header": ("header_profile_controls_settings",
                             f"{PE}/controls_setup/header_profile_controls_settings")}
@@ -876,6 +904,20 @@ def _controls_rows() -> tuple:
     if gyro:
         mark("gyro")
         settings(GYRO_ROWS, 2)
+    # the touchscreen's
+    mark("touch")
+    settings(TOUCH_ROWS, 1)
+    for place, (key, label, function) in enumerate(TOUCH_ACTIONS, len(TOUCH_ROWS) + 1):
+        rows.append((f"{base}/op_touch_{key}", "desktop", place))
+        extra += _widget(f"{base}/op_touch_{key}",
+                         [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
+                          ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
+                         [f'<on event="a" run="{function}"/>', f'<on event="start" run="{function}"/>',
+                          '<on event="left_mouse" run="mouse emit accept event"/>',
+                          f'<child{attributes([("widget", f"{base}/touch_{key}_label")])}/>'])
+        extra += _widget(f"{base}/touch_{key}_label",
+                         [("type", "text"), ("controller", 1), ("width", 300), ("height", 22), ("text", label),
+                          ("font", "ui\\large_ui"), ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
     # (the settings' labels and helps, by label as the settings screens';
     # the other rows' helps are menu_functions.c's own)
     extra += _strings(f"{base}/labels", labels)
