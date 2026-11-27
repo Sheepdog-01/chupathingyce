@@ -410,8 +410,9 @@ you push it again.
 
 A touchscreen (a tablet, or a laptop with a touch display) operates the
 menus as on Android: tap an item to select it, drag a list to scroll it, and
-tap a button in the key of a screen (for example "B = Back") to push it. A
-finger is not the mouse: a tap in a game does not fire. After a touch, the
+tap a button in the key of a screen (for example "B = Back") to push it. The
+launcher (the first screen, where you pick your game files) takes taps and
+drags the same way. A finger is not the mouse: a tap in a game does not fire. After a touch, the
 button prompts show the controller's buttons and the pointer's arrow hides,
 until you click, scroll or move the mouse again. A touchpad stays the mouse,
 and a pen acts as a mouse. There are no on-screen controls for play yet.

@@ -3778,6 +3778,93 @@ static void hold(int button)
 	launcher.held_next = SDL_GetTicks() + 400;
 }
 
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* ---------- the touchscreen
+
+A finger is no mouse here (sdl_platform.c turns SDL's off), so the launcher
+takes it itself, as the game's menus do (touch_menu.c): one finger at a
+time; one that lifts close to where it went down is a click there, and one
+that drags up or down steps through the list as the wheel does, a step every
+40 dp, the list following the finger. */
+
+#define LAUNCHER_TAP_SLOP_DP 12.0f
+#define LAUNCHER_SCROLL_STEP_DP 40.0f
+
+static struct
+{
+	BOOL down, dragged;
+	SDL_FingerID id;
+	float down_x, down_y, step_y;
+} launcher_touch;
+
+/* the window's units to a dp (a 160th of an inch, the display scale's 1
+being 96 pixels to the inch) */
+static float window_units_per_dp(void)
+{
+	SDL_Window *window = platform_sdl_window();
+	int pixels_width = 0, pixels_height = 0, width = 0, height = 0;
+	float scale = window ? SDL_GetWindowDisplayScale(window) : 0.0f;
+
+	if (!window)
+		return 1.0f;
+	SDL_GetWindowSizeInPixels(window, &pixels_width, &pixels_height);
+	SDL_GetWindowSize(window, &width, &height);
+	if (scale <= 0.0f)
+		scale = 1.0f;
+	return scale * 96.0f / 160.0f * (pixels_height > 0 && height > 0 ? (float)height / (float)pixels_height : 1.0f);
+}
+
+static void finger(Uint32 type, const SDL_TouchFingerEvent *event)
+{
+	int width = 0, height = 0;
+	float x, y, dp = window_units_per_dp(), step = LAUNCHER_SCROLL_STEP_DP * dp;
+
+	SDL_GetWindowSize(platform_sdl_window(), &width, &height);
+	x = event->x * (float)width;
+	y = event->y * (float)height;
+	if (type == SDL_EVENT_FINGER_DOWN)
+	{
+		if (launcher_touch.down)
+			return;
+		platform_input_touch_used();
+		launcher_touch.down = TRUE;
+		launcher_touch.dragged = FALSE;
+		launcher_touch.id = event->fingerID;
+		launcher_touch.down_x = x;
+		launcher_touch.down_y = launcher_touch.step_y = y;
+		/* (the item under it takes the focus, as under the mouse) */
+		point_at(x, y, 0);
+		return;
+	}
+	if (!launcher_touch.down || event->fingerID != launcher_touch.id)
+		return;
+	if (type == SDL_EVENT_FINGER_MOTION)
+	{
+		if (fabsf(x - launcher_touch.down_x) > LAUNCHER_TAP_SLOP_DP * dp ||
+			fabsf(y - launcher_touch.down_y) > LAUNCHER_TAP_SLOP_DP * dp)
+		{
+			launcher_touch.dragged = TRUE;
+		}
+		/* (the list follows the finger: a drag up brings up the items
+		below) */
+		while (y <= launcher_touch.step_y - step)
+		{
+			input(_button_down);
+			launcher_touch.step_y -= step;
+		}
+		while (y >= launcher_touch.step_y + step)
+		{
+			input(_button_up);
+			launcher_touch.step_y += step;
+		}
+		return;
+	}
+	if (type == SDL_EVENT_FINGER_UP && !launcher_touch.dragged)
+		point_at(x, y, 1);
+	launcher_touch.down = FALSE;
+}
+#endif
+
 static void events(void)
 {
 	SDL_Event event;
@@ -3858,6 +3945,17 @@ static void events(void)
 			else if (event.wheel.y < 0.0f)
 				input(_button_down);
 			break;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		case SDL_EVENT_FINGER_DOWN:
+		case SDL_EVENT_FINGER_MOTION:
+		case SDL_EVENT_FINGER_UP:
+		case SDL_EVENT_FINGER_CANCELED:
+			/* (a touchpad's fingers are the mouse's, which SDL reports
+			already) */
+			if (SDL_GetTouchDeviceType(event.tfinger.touchID) == SDL_TOUCH_DEVICE_DIRECT)
+				finger(event.type, &event.tfinger);
+			break;
+#endif
 		case SDL_EVENT_DROP_FILE:
 			/* a disc image or installer dropped on the window: added, as
 			if picked (an invite link, macOS's way of opening one, is the
