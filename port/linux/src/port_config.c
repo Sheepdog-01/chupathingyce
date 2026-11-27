@@ -1087,6 +1087,9 @@ static const struct config_setting config_settings[] =
 		_platform_desktop,
 		"How far a swipe turns the view, from 0.25 to 8, by its length on the\n"
 		"screen." },
+	{ "input.touch_style", _config_string, "\"labels\"", "HALO_TOUCH_STYLE", _environment_value, _platform_desktop,
+		"The touch buttons: \"labels\" (their words) or \"buttons\" (the\n"
+		"controller's buttons, as input.button_style draws them)." },
 	{ "input.touch_layout", _config_string, "\"\"", "HALO_TOUCH_LAYOUT", _environment_value, _platform_desktop,
 		"Where each touch control is, its size and whether it shows: \"kind,x,y,\n"
 		"size,shown\" for each, between semicolons, on a 960x540 grid. Empty:\n"
@@ -4980,6 +4983,7 @@ static const struct
 	{ "audio.resampling", { "xbox", "sinc", "linear", NULL }, "\"xbox\"" },
 	{ "audio.loudness", { "xbox", "louder", NULL }, "\"xbox\"" },
 	{ "input.touch_controls", { "on", "auto", "off", NULL }, DEFAULT_TOUCH_CONTROLS },
+	{ "input.touch_style", { "labels", "buttons", NULL }, "\"labels\"" },
 	{ "game.console_log", { "important", "all", "none", NULL }, "\"important\"" },
 	{ "game.move_old_map_folders", { "ask", "yes", "no", NULL }, "\"ask\"" },
 	{ "network.protocol", { "auto", "opence", "delta", NULL }, NULL },
