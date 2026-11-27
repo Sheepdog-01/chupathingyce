@@ -427,6 +427,8 @@ static char const *const port_function_names[] =
 	/* (the settings screens' nested lists, and Controls Setup's) */
 	"port settings views init", "port settings view", "port settings back", "port settings accept",
 	"port controls init", "port controls defaults", "port controls accept", "port controls closed",
+	/* (its touchscreen page's EDIT LAYOUT, EXPORT LAYOUT and IMPORT LAYOUT) */
+	"port touch layout edit", "port touch layout export", "port touch layout import",
 	/* (SETUP: menu_functions.c) */
 	"port setup open",
 	/* (Network Setup's INSTALL UPDATE: menu_functions.c) */

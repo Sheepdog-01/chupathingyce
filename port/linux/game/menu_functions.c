@@ -3787,6 +3787,9 @@ enum
 {
 	_controls_device_keyboard_mouse,
 	_controls_device_gamepad,
+	/* (the touchscreen's settings, and on a computer its controls' layout:
+	port/linux/src/touch_overlay.c) */
+	_controls_device_touch,
 };
 
 static struct
@@ -3796,6 +3799,15 @@ static struct
 
 #ifndef HALO_CONSOLE_NO_CONTROLS
 int platform_input_scheme(void);
+#endif
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* (the touchscreen was used last, xinput_sdl.c: Controls Setup opens on its
+page) */
+int platform_input_touch_last(void);
+/* (port/linux/src/touch_overlay.c) */
+void touch_overlay_edit_begin(void);
+void touch_overlay_layout_export(void);
+void touch_overlay_layout_import(void);
 #endif
 
 static short spinner_shown(struct widget_instance *list, char const *name)
@@ -3817,6 +3829,8 @@ static char const *controls_page_view(struct widget_instance *list)
 {
 	if (controls_device_shown(list) == _controls_device_keyboard_mouse)
 		return spinner_shown(list, "group_spinner") == CONTROL_GROUP_MOUSE ? "mouse" : "keyboard";
+	if (controls_device_shown(list) == _controls_device_touch)
+		return "touch";
 #ifdef HALO_PORT_GYRO_AIM
 	/* port: the controller's third page, the gyroscope's settings
 	(tools/port_settings.py's GYRO_ROWS; the Switch's own rows:
@@ -3909,6 +3923,11 @@ static boolean controls_page_init(struct widget_instance *list)
 	{
 		device->parameters.list.selected_index = platform_input_scheme() == 0 ?
 			_controls_device_keyboard_mouse : _controls_device_gamepad;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		/* (the touchscreen's page, when a finger opened the screen) */
+		if (platform_input_touch_last())
+			device->parameters.list.selected_index = _controls_device_touch;
+#endif
 	}
 #else
 	if (device)
@@ -3953,7 +3972,13 @@ static void controls_page_update(struct widget_instance *list)
 	if (!help || !focused)
 		return;
 	if (focused == named(list, "op_device", 0))
-		line = "Choose the keyboard and mouse, or a controller.";
+		line = "Choose the keyboard and mouse, a controller, or the touchscreen.";
+	else if (focused == named(list, "op_touch_layout", 0))
+		line = "Move, size, hide or copy the on-screen controls.";
+	else if (focused == named(list, "op_touch_export", 0))
+		line = "Save the layout to a file, as Android's app does.";
+	else if (focused == named(list, "op_touch_import", 0))
+		line = "Load a layout from a file, Android's app's too.";
 	else if (focused == named(list, "op_group", 0))
 		line = "Choose a group of keys, or the mouse.";
 	else if (focused == named(list, "op_page", 0))
@@ -4020,6 +4045,13 @@ static boolean controls_page_defaults(struct widget_instance *widget)
 		/* (the keys written at once, as each key set is) */
 		controls_save();
 		settings_each_in_view(list, "mouse", setting_default_show);
+		return TRUE;
+	}
+	/* (the touchscreen's settings; its layout has its own RESET, in its
+	editor) */
+	if (controls_device_shown(list) == _controls_device_touch)
+	{
+		settings_each_in_view(list, "touch", setting_default_show);
 		return TRUE;
 	}
 	settings_each_in_view(list, "gamepad", setting_default_show);
@@ -10769,6 +10801,27 @@ boolean pc_menu_event_function_invoke(
 		{
 			return controls_page_closed();
 		}
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		/* (Controls Setup's EDIT LAYOUT: the touch controls' editor, over
+		the menus until it is left) */
+		else if (!strcmp(name, "port touch layout edit"))
+		{
+			touch_overlay_edit_begin();
+			return TRUE;
+		}
+		/* (EXPORT LAYOUT, IMPORT LAYOUT: Android's layout file, picked with
+		the system's dialog) */
+		else if (!strcmp(name, "port touch layout export"))
+		{
+			touch_overlay_layout_export();
+			return TRUE;
+		}
+		else if (!strcmp(name, "port touch layout import"))
+		{
+			touch_overlay_layout_import();
+			return TRUE;
+		}
+#endif
 		else if (!strcmp(name, "controls screen init") || !strcmp(name, "controls screen defaults"))
 		{
 			return controls_load(!strcmp(name, "controls screen defaults"));
