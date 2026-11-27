@@ -22,6 +22,7 @@ and the debug keyboard that the game's console reads.
 #include "ce_installer.h"
 #include "spv3_installer.h"
 #include "touch_input.h"
+#include "touch_overlay.h"
 #include "delta.h"
 #include "networks_game.h"
 #include "map_repo.h"
@@ -3769,6 +3770,16 @@ void platform_pump_events(void)
 			platform_exit_window_closed();
 		case SDL_EVENT_KEY_DOWN:
 		case SDL_EVENT_KEY_UP:
+#ifdef HALO_PORT_DESKTOP_TOUCH
+			/* the touch layout's editor takes the keys: Escape leaves it,
+			when let go of, so that the menus do not find it held */
+			if (touch_overlay_editing())
+			{
+				if (!event.key.down && event.key.scancode == SDL_SCANCODE_ESCAPE)
+					touch_overlay_edit_cancel();
+				break;
+			}
+#endif
 			if (event.key.scancode < SDL_SCANCODE_COUNT)
 			{
 				input_state.keys[event.key.scancode] = event.key.down;
@@ -3814,6 +3825,15 @@ void platform_pump_events(void)
 #endif
 			break;
 		case SDL_EVENT_MOUSE_MOTION:
+#ifdef HALO_PORT_DESKTOP_TOUCH
+			/* (the touch layout's editor's: a drag with the left button) */
+			if (touch_overlay_editing())
+			{
+				if (mouse_buttons_down & (1u << SDL_BUTTON_LEFT))
+					touch_overlay_edit_mouse(SDL_EVENT_FINGER_MOTION, event.motion.x, event.motion.y);
+				break;
+			}
+#endif
 #ifndef HALO_ANDROID
 			/* in the menus the mouse moves the pointer, not the view */
 			if (input_state.ui_pointer)
@@ -3860,6 +3880,24 @@ void platform_pump_events(void)
 				else
 					mouse_buttons_down &= ~(1u << event.button.button);
 			}
+#ifdef HALO_PORT_DESKTOP_TOUCH
+			/* the touch layout's editor's: the left button as a finger, the
+			right one leaving it (when let go of) */
+			if (touch_overlay_editing())
+			{
+				pointer_from_mouse();
+				if (event.button.button == SDL_BUTTON_LEFT)
+				{
+					touch_overlay_edit_mouse(event.button.down ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP,
+						event.button.x, event.button.y);
+				}
+				else if (!event.button.down && event.button.button == SDL_BUTTON_RIGHT)
+				{
+					touch_overlay_edit_cancel();
+				}
+				break;
+			}
+#endif
 			if (binding_capture == _binding_capture_waiting && event.button.down &&
 				event.button.button < PLATFORM_MOUSE_BUTTON_COUNT)
 			{
@@ -4001,6 +4039,17 @@ void platform_pump_events(void)
 		case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 			gamepad_button_pressed(event.gbutton.which, event.gbutton.button);
 			break;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		/* (the touch layout's editor: B or Back leaves it, when let go of,
+		as Escape does; the controller is otherwise read by polling) */
+		case SDL_EVENT_GAMEPAD_BUTTON_UP:
+			if (touch_overlay_editing() &&
+				(event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST || event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK))
+			{
+				touch_overlay_edit_cancel();
+			}
+			break;
+#endif
 		case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 			gamepad_trigger_moved(event.gaxis.which, event.gaxis.axis, event.gaxis.value);
 			break;

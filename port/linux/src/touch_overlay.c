@@ -27,6 +27,16 @@ them, and input.touch_sensitivity the swipe (measured by its length on
 the screen, so that a thumb turns the view as far on a tablet as on a
 phone); and input.touch_layout moves, resizes, hides or copies them
 (touch_layout.c; empty, or a mistake: Android's usual layout).
+
+Controls Setup's EDIT LAYOUT (menu_functions.c) opens the layout's editor
+over the menus (touch_overlay_edit_begin): every control drawn where it
+is, the hidden ones faint, and a panel in the middle. A finger (or the
+mouse) on a control chooses it and drags it; the panel's buttons make the
+chosen one smaller or bigger, hide or show it, copy it, put the usual
+layout back, or leave, saving input.touch_layout or not. The editor takes
+the touchscreen, and the menus take no input, until it is left. EXPORT
+LAYOUT and IMPORT LAYOUT write and read Android's layout file
+(touch_layout.c), so a layout goes between the phone and the computer.
 */
 
 #include "touch_overlay.h"
@@ -48,6 +58,8 @@ phone); and input.touch_layout moves, resizes, hides or copies them
 #include <stdio.h>
 #include <stdlib.h>
 
+/* (sdl_platform.c) */
+SDL_Window *platform_sdl_window(void);
 /* (d3d8_gl.c) */
 long halo_screen_width(void);
 BOOL halo_ui_point_to_window(short x, short y, float *window_x, float *window_y);
@@ -85,28 +97,28 @@ static const struct
 	int button;
 	/* the SDL axis it pulls (4, 5: the triggers), or -1 */
 	int trigger;
-	/* Android's place on its 960x540 grid, and size in its logical pixels */
-	float x, y, radius;
+	/* Android's size in its logical pixels (its places: touch_layout.c's) */
+	float radius;
 } kinds[NUMBER_OF_KINDS] =
 {
-	{ "A / Jump", 0, -1, 856, 447, 36 },
-	{ "B / Melee", 1, -1, 913, 377, 32 },
-	{ "X / Reload", 2, -1, 794, 377, 34 },
-	{ "Y / Weapon", 3, -1, 850, 312, 32 },
-	{ "Fire", -1, 5, 915, 239, 39 },
-	{ "Grenade", -1, 4, 802, 239, 35 },
-	{ "Crouch", 7, -1, 236, 449, 32 },
-	{ "Zoom", 8, -1, 691, 449, 32 },
-	{ "Light", 9, -1, 360, 490, 27 },
-	{ "Gren. type", 10, -1, 438, 490, 29 },
-	{ "Pause", 6, -1, 570, 36, 28 },
-	{ "Back", 4, -1, 390, 36, 28 },
-	{ "Up", 11, -1, 100, 237, 25 },
-	{ "Down", 12, -1, 100, 335, 25 },
-	{ "Left", 13, -1, 51, 286, 25 },
-	{ "Right", 14, -1, 149, 286, 25 },
-	{ "Move", -1, -1, 115, 440, 64 },
-	{ "Fire", -1, 5, 255, 239, 39 },
+	{ "A / Jump", 0, -1, 36 },
+	{ "B / Melee", 1, -1, 32 },
+	{ "X / Reload", 2, -1, 34 },
+	{ "Y / Weapon", 3, -1, 32 },
+	{ "Fire", -1, 5, 39 },
+	{ "Grenade", -1, 4, 35 },
+	{ "Crouch", 7, -1, 32 },
+	{ "Zoom", 8, -1, 32 },
+	{ "Light", 9, -1, 27 },
+	{ "Gren. type", 10, -1, 29 },
+	{ "Pause", 6, -1, 28 },
+	{ "Back", 4, -1, 28 },
+	{ "Up", 11, -1, 25 },
+	{ "Down", 12, -1, 25 },
+	{ "Left", 13, -1, 25 },
+	{ "Right", 14, -1, 25 },
+	{ "Move", -1, -1, 64 },
+	{ "Fire", -1, 5, 39 },
 };
 
 #define GRID_WIDTH TOUCH_LAYOUT_GRID_WIDTH
@@ -168,7 +180,21 @@ static struct
 	/* the Hide button's: the controls put away, until Touch is pressed
 	(TouchControls.java's visible, for this run) */
 	BOOL hidden;
-} overlay = { .layout_read_at = (unsigned long)-1 };
+	/* the layout being edited (touch_overlay_edit_begin): a copy of it, the
+	control chosen, the finger dragging it and its offset from the control's
+	center (on the grid), and the panel's button a finger is on */
+	BOOL editing;
+	struct touch_layout_control edit[MAXIMUM_CONTROLS];
+	int edit_count;
+	int chosen;
+	BOOL dragging;
+	SDL_FingerID drag_finger;
+	float grab_x, grab_y;
+	int tool;
+	SDL_FingerID tool_finger;
+	/* what is drawn next is this solid (the editor's hidden controls) */
+	float fade;
+} overlay = { .layout_read_at = (unsigned long)-1, .fade = 1.0f };
 
 /* ---------- the layout */
 
@@ -177,17 +203,7 @@ static void release_all(void);
 /* Android's usual layout */
 static void layout_defaults(void)
 {
-	int kind;
-
-	for (kind = 0; kind < NUMBER_OF_KINDS; kind++)
-	{
-		overlay.controls[kind].kind = kind;
-		overlay.controls[kind].x = kinds[kind].x;
-		overlay.controls[kind].y = kinds[kind].y;
-		overlay.controls[kind].size = 1.0f;
-		overlay.controls[kind].shown = TRUE;
-	}
-	overlay.count = NUMBER_OF_KINDS;
+	overlay.count = touch_layout_defaults(overlay.controls);
 }
 
 /* input.touch_layout, when it has changed; empty, or a mistake, gives the
@@ -524,11 +540,415 @@ static BOOL shown_now(void)
 	return (overlay.scene & _scene_on) || platform_input_touch_last();
 }
 
+/* ---------- the layout's editor */
+
+enum
+{
+	_tool_smaller,
+	_tool_bigger,
+	_tool_hide,
+	_tool_copy,
+	_tool_reset,
+	_tool_cancel,
+	_tool_save,
+
+	NUMBER_OF_TOOLS
+};
+
+#define NO_TOOL (-1)
+/* the panel, in the middle of the 640 columns, between the controls'
+usual places; its buttons along its bottom */
+#define PANEL_X 116.0f
+#define PANEL_Y 150.0f
+#define PANEL_WIDTH 408.0f
+#define PANEL_HEIGHT 100.0f
+#define TOOL_WIDTH 52.0f
+#define TOOL_HEIGHT 24.0f
+#define TOOL_GAP 4.0f
+#define SIZE_STEP 0.1f
+
+static void tool_rect(int tool, float *x, float *y)
+{
+	float row = NUMBER_OF_TOOLS * TOOL_WIDTH + (NUMBER_OF_TOOLS - 1) * TOOL_GAP;
+
+	*x = PANEL_X + (PANEL_WIDTH - row) * 0.5f + (float)tool * (TOOL_WIDTH + TOOL_GAP);
+	*y = PANEL_Y + PANEL_HEIGHT - TOOL_HEIGHT - 10.0f;
+}
+
+static int tool_at(float x, float y)
+{
+	int tool;
+
+	for (tool = 0; tool < NUMBER_OF_TOOLS; tool++)
+	{
+		float left, top;
+
+		tool_rect(tool, &left, &top);
+		if (x >= left && x < left + TOOL_WIDTH && y >= top && y < top + TOOL_HEIGHT)
+			return tool;
+	}
+	return NO_TOOL;
+}
+
+/* the edited control under x, y, the hidden ones too (the last drawn, on
+top, first), or NO_CONTROL */
+static int edit_control_at(const struct view *view, float x, float y)
+{
+	int index;
+
+	for (index = overlay.edit_count - 1; index >= 0; index--)
+	{
+		float center_x, center_y, radius;
+
+		control_place(view, &overlay.edit[index], &center_x, &center_y, &radius);
+		if (inside(x, y, center_x, center_y, radius))
+			return index;
+	}
+	return NO_CONTROL;
+}
+
+static void grid_place(const struct view *view, float x, float y, float *grid_x, float *grid_y)
+{
+	*grid_x = (x - view->left) * GRID_WIDTH / view->width;
+	*grid_y = y * GRID_HEIGHT / LAYOUT_LINES;
+}
+
+/* the edited layout into input.touch_layout */
+static void edit_save(void)
+{
+	char text[TOUCH_LAYOUT_TEXT_SIZE];
+
+	touch_layout_format(overlay.edit, overlay.edit_count, text);
+	if (!config_write("input.touch_layout", text))
+		platform_log("touch: could not save input.touch_layout");
+}
+
+static void edit_tool(int tool)
+{
+	struct touch_layout_control *chosen = overlay.chosen != NO_CONTROL ? &overlay.edit[overlay.chosen] : NULL;
+
+	switch (tool)
+	{
+	case _tool_smaller:
+	case _tool_bigger:
+		if (chosen)
+		{
+			float size = chosen->size + (tool == _tool_bigger ? SIZE_STEP : -SIZE_STEP);
+
+			chosen->size = fminf(TOUCH_LAYOUT_BIGGEST, fmaxf(TOUCH_LAYOUT_SMALLEST, roundf(size * 20.0f) / 20.0f));
+		}
+		break;
+	case _tool_hide:
+		if (chosen)
+			chosen->shown = !chosen->shown;
+		break;
+	case _tool_copy:
+		/* (as TouchLayout.java's duplicate: beside it, on its right if
+		there is room; never the stick) */
+		if (chosen && chosen->kind != _kind_stick && overlay.edit_count < MAXIMUM_CONTROLS)
+		{
+			struct touch_layout_control *copy = &overlay.edit[overlay.edit_count];
+			float radius = kinds[chosen->kind].radius * chosen->size;
+
+			*copy = *chosen;
+			copy->shown = TRUE;
+			copy->x = chosen->x + radius * 2.0f + 12.0f;
+			if (copy->x > GRID_WIDTH - radius)
+				copy->x = chosen->x - radius * 2.0f - 12.0f;
+			copy->x = fminf(GRID_WIDTH, fmaxf(0.0f, copy->x));
+			overlay.chosen = overlay.edit_count++;
+		}
+		break;
+	case _tool_reset:
+		overlay.edit_count = touch_layout_defaults(overlay.edit);
+		overlay.chosen = NO_CONTROL;
+		break;
+	case _tool_save:
+		edit_save();
+		overlay.editing = FALSE;
+		break;
+	case _tool_cancel:
+		overlay.editing = FALSE;
+		break;
+	}
+}
+
+/* a finger (or the mouse) at x, y in the overlay's units: a down on one of
+the panel's buttons presses it, one on a control chooses it and drags it
+(one at a time); a button acts when it is let go of on it */
+static void edit_pointer(const struct view *view, unsigned int type, SDL_FingerID id, float x, float y)
+{
+	switch (type)
+	{
+	case SDL_EVENT_FINGER_DOWN:
+		if (!overlay.dragging && overlay.tool == NO_TOOL)
+		{
+			int control;
+
+			/* (the panel's buttons first: a control left over them must not
+			keep SAVE or CANCEL from being pressed) */
+			if ((overlay.tool = tool_at(x, y)) != NO_TOOL)
+			{
+				overlay.tool_finger = id;
+			}
+			else if ((control = edit_control_at(view, x, y)) != NO_CONTROL)
+			{
+				float grid_x, grid_y;
+
+				grid_place(view, x, y, &grid_x, &grid_y);
+				overlay.chosen = control;
+				overlay.dragging = TRUE;
+				overlay.drag_finger = id;
+				overlay.grab_x = overlay.edit[control].x - grid_x;
+				overlay.grab_y = overlay.edit[control].y - grid_y;
+			}
+		}
+		break;
+	case SDL_EVENT_FINGER_MOTION:
+		if (overlay.dragging && id == overlay.drag_finger)
+		{
+			struct touch_layout_control *control = &overlay.edit[overlay.chosen];
+			float grid_x, grid_y;
+
+			grid_place(view, x, y, &grid_x, &grid_y);
+			control->x = fminf(GRID_WIDTH, fmaxf(0.0f, grid_x + overlay.grab_x));
+			control->y = fminf(GRID_HEIGHT, fmaxf(0.0f, grid_y + overlay.grab_y));
+		}
+		break;
+	case SDL_EVENT_FINGER_UP:
+		if (overlay.dragging && id == overlay.drag_finger)
+		{
+			overlay.dragging = FALSE;
+		}
+		else if (overlay.tool != NO_TOOL && id == overlay.tool_finger)
+		{
+			if (tool_at(x, y) == overlay.tool)
+				edit_tool(overlay.tool);
+			overlay.tool = NO_TOOL;
+		}
+		break;
+	}
+}
+
+static int edit_event(unsigned int type, const SDL_TouchFingerEvent *finger)
+{
+	struct view view;
+	float x, y;
+
+	if (type == SDL_EVENT_FINGER_CANCELED)
+	{
+		overlay.dragging = FALSE;
+		overlay.tool = NO_TOOL;
+		return 1;
+	}
+	if (!view_get(&view))
+		return 1;
+	finger_place(&view, finger, &x, &y);
+	edit_pointer(&view, type, finger->fingerID, x, y);
+	return 1;
+}
+
+/* (the mouse, as a finger of its own) */
+#define MOUSE_FINGER ((SDL_FingerID)-1)
+
+void touch_overlay_edit_mouse(unsigned int type, float window_x, float window_y)
+{
+	struct view view;
+
+	if (!overlay.editing || !view_get(&view))
+		return;
+	edit_pointer(&view, type, MOUSE_FINGER, (window_x - view.window_x0) / view.window_scale_x,
+		(window_y - view.window_y0) / view.window_scale_y);
+}
+
+void touch_overlay_edit_cancel(void)
+{
+	if (overlay.editing)
+		edit_tool(_tool_cancel);
+}
+
+int touch_overlay_touched_last(void)
+{
+	return platform_input_touch_last();
+}
+
+void touch_overlay_edit_begin(void)
+{
+	layout_read();
+	memcpy(overlay.edit, overlay.controls, sizeof(overlay.controls));
+	overlay.edit_count = overlay.count;
+	overlay.chosen = NO_CONTROL;
+	overlay.dragging = FALSE;
+	overlay.tool = NO_TOOL;
+	overlay.editing = TRUE;
+	release_all();
+	platform_log("touch: editing the layout");
+}
+
+int touch_overlay_editing(void)
+{
+	return overlay.editing;
+}
+
+/* ---------- a layout's file
+
+Android's layout file (touch_layout.c reads and writes it). Controls Setup's EXPORT LAYOUT and IMPORT LAYOUT
+pick the file with the system's own dialog; where none can be shown (the
+Steam Deck's Game Mode: platform_run_is_quiet) it is touch_layout.txt
+beside config.toml. */
+
+#define LAYOUT_FILE_NAME "touch_layout.txt"
+#define MESSAGE_MS 4000
+
+enum
+{
+	_file_idle,
+	_file_asking,
+	_file_chosen,
+	_file_cancelled,
+};
+
+static struct
+{
+	SDL_AtomicInt state;
+	BOOL exporting;
+	char path[1024];
+	/* a line saying what came of it, drawn for a while */
+	char message[96];
+	Uint64 message_until;
+} layout_file;
+
+static void file_message(const char *message)
+{
+	snprintf(layout_file.message, sizeof(layout_file.message), "%s", message);
+	layout_file.message_until = SDL_GetTicks() + MESSAGE_MS;
+	platform_log("touch: %s", message);
+}
+
+/* the layout, input.touch_sensitivity (Android's goes to 4) and gyro aim
+(input.gyro_aim, on or on zoom) into the file */
+static void layout_export(const char *path)
+{
+	static struct touch_layout_file file;
+	static char text[TOUCH_LAYOUT_FILE_SIZE];
+	const char *gyro = config_string("input.gyro_aim");
+	unsigned long length;
+
+	layout_read();
+	memset(&file, 0, sizeof(file));
+	memcpy(file.controls, overlay.controls, sizeof(overlay.controls[0]) * (size_t)overlay.count);
+	file.count = overlay.count;
+	file.sensitivity = fminf(TOUCH_LAYOUT_SENSITIVITY_MAXIMUM,
+		setting_real("input.touch_sensitivity", 0.25f, 8.0f, 2.0f));
+	file.has_flags = TRUE;
+	file.rumble = TRUE;
+	file.gyroscope = gyro && *gyro && strcmp(gyro, "false") != 0;
+	length = touch_layout_file_format(&file, text);
+	file_message(length && SDL_SaveFile(path, text, length) ? "Touch layout exported." :
+		"The touch layout could not be exported.");
+}
+
+/* the file's layout and sensitivity into config.toml, as Android's app
+takes one (its gyroscope flag stays the phone's: gyro aim here is
+input.gyro_aim's, Controls Setup's GYRO page) */
+static void layout_import(const char *path)
+{
+	static struct touch_layout_file file;
+	char layout[TOUCH_LAYOUT_TEXT_SIZE], number[32];
+	size_t size = 0;
+	char *text = SDL_LoadFile(path, &size);
+	int valid = text && touch_layout_file_parse(text, (unsigned long)size, &file);
+
+	SDL_free(text);
+	if (!valid)
+	{
+		file_message("That file is not a touch layout.");
+		return;
+	}
+	touch_layout_format(file.controls, file.count, layout);
+	snprintf(number, sizeof(number), "%g", (double)file.sensitivity);
+	if (config_write("input.touch_layout", layout) && config_write("input.touch_sensitivity", number))
+		file_message("Touch layout imported.");
+	else
+		file_message("The touch layout could not be saved.");
+}
+
+/* (the system's dialog answers on a thread of its own on some systems) */
+static void SDLCALL file_chosen(void *userdata, const char *const *files, int filter)
+{
+	(void)userdata;
+	(void)filter;
+	if (files && files[0])
+	{
+		snprintf(layout_file.path, sizeof(layout_file.path), "%s", files[0]);
+		SDL_SetAtomicInt(&layout_file.state, _file_chosen);
+	}
+	else
+	{
+		SDL_SetAtomicInt(&layout_file.state, _file_cancelled);
+	}
+}
+
+static void file_begin(BOOL exporting)
+{
+	static const SDL_DialogFileFilter filters[] =
+	{
+		{ "Touch layouts", "txt" },
+		{ "All files", "*" },
+	};
+	char folder[1024];
+
+	if (SDL_GetAtomicInt(&layout_file.state) != _file_idle)
+		return;
+	layout_file.exporting = exporting;
+	config_folder(folder, sizeof(folder));
+	snprintf(layout_file.path, sizeof(layout_file.path), "%s%s", folder, LAYOUT_FILE_NAME);
+	if (platform_run_is_quiet())
+	{
+		SDL_SetAtomicInt(&layout_file.state, _file_chosen);
+		return;
+	}
+	SDL_SetAtomicInt(&layout_file.state, _file_asking);
+	if (exporting)
+		SDL_ShowSaveFileDialog(file_chosen, NULL, platform_sdl_window(), filters, 2, layout_file.path);
+	else
+		SDL_ShowOpenFileDialog(file_chosen, NULL, platform_sdl_window(), filters, 2, folder, false);
+}
+
+/* (on the game's thread, at every read of the controller) */
+static void file_update(void)
+{
+	int state = SDL_GetAtomicInt(&layout_file.state);
+
+	if (state == _file_chosen)
+	{
+		if (layout_file.exporting)
+			layout_export(layout_file.path);
+		else
+			layout_import(layout_file.path);
+	}
+	if (state == _file_chosen || state == _file_cancelled)
+		SDL_SetAtomicInt(&layout_file.state, _file_idle);
+}
+
+void touch_overlay_layout_export(void)
+{
+	file_begin(TRUE);
+}
+
+void touch_overlay_layout_import(void)
+{
+	file_begin(FALSE);
+}
+
+
 int touch_overlay_event(unsigned int type, const SDL_TouchFingerEvent *finger)
 {
 	struct view view;
 	float x, y;
 
+	if (overlay.editing)
+		return edit_event(type, finger);
 	if (type == SDL_EVENT_FINGER_CANCELED)
 	{
 		release_all();
@@ -582,6 +1002,7 @@ void touch_overlay_scene(int scene)
 	if (overlay.shown && !shown)
 		release_all();
 	overlay.shown = shown;
+	file_update();
 }
 
 void touch_overlay_read(int *state)
@@ -618,8 +1039,10 @@ labels are drawn at 1 / 0.6, so that they are solid at the default opacity
 and fade only below it) */
 static unsigned int faded(unsigned int color, float fraction)
 {
-	float opacity = setting_real("input.touch_opacity", 0.1f, 1.0f, 0.6f);
-	unsigned int alpha = (unsigned int)lroundf((float)(color & 0xFF) * opacity * fraction);
+	/* (the editor shows the controls at the default opacity, so that they
+	can be seen to be placed) */
+	float opacity = overlay.editing ? 0.6f : setting_real("input.touch_opacity", 0.1f, 1.0f, 0.6f);
+	unsigned int alpha = (unsigned int)lroundf((float)(color & 0xFF) * opacity * fraction * overlay.fade);
 
 	return (color & 0xFFFFFF00u) | (alpha > 255 ? 255 : alpha);
 }
@@ -715,10 +1138,85 @@ static void draw_button(int kind, float x, float y, float radius, BOOL held)
 }
 
 
+/* the editor: the screen dimmed, the panel, and every control, the hidden
+ones faint and the chosen one ringed */
+static void edit_render(const struct view *view)
+{
+	static const char *const labels[NUMBER_OF_TOOLS] =
+		{ "SMALLER", "BIGGER", "HIDE", "COPY", "RESET", "CANCEL", "SAVE" };
+	int index;
+
+	ui_overlay_layer(2);
+	ui_overlay_rect(view->left, 0.0f, view->width, LAYOUT_LINES, 0.0f, 0x000000B0);
+	ui_overlay_panel(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 1);
+	ui_overlay_text(UI_FONT_MENU, 16.0f, PANEL_X + PANEL_WIDTH * 0.5f, PANEL_Y + 10.0f, UI_ALIGN_CENTER, 0xFFFFFFFF,
+		"TOUCH CONTROLS LAYOUT");
+	ui_overlay_text(UI_FONT_REGULAR, 11.0f, PANEL_X + PANEL_WIDTH * 0.5f, PANEL_Y + 34.0f, UI_ALIGN_CENTER,
+		0xC8D8F0FF, "Drag a control to move it. Tap one to size, hide or copy it.");
+	ui_overlay_text(UI_FONT_REGULAR, 9.0f, PANEL_X + PANEL_WIDTH * 0.5f, PANEL_Y + 50.0f, UI_ALIGN_CENTER,
+		0x9FB4D0FF, "The mouse works too. Escape, or B on a controller, cancels.");
+	for (index = 0; index < NUMBER_OF_TOOLS; index++)
+	{
+		float x, y;
+		/* (the chosen control's buttons do nothing with none chosen, and the
+		stick has no copy) */
+		BOOL usable = index > _tool_copy || (overlay.chosen != NO_CONTROL &&
+			(index != _tool_copy || overlay.edit[overlay.chosen].kind != _kind_stick));
+		const char *label = labels[index];
+
+		if (index == _tool_hide && overlay.chosen != NO_CONTROL && !overlay.edit[overlay.chosen].shown)
+			label = "SHOW";
+		tool_rect(index, &x, &y);
+		ui_overlay_rect(x, y, TOOL_WIDTH, TOOL_HEIGHT, 4.0f, overlay.tool == index ? 0x3A6AA0F0 : 0x14243CE0);
+		ui_overlay_outline(x, y, TOOL_WIDTH, TOOL_HEIGHT, 4.0f, 1.0f, usable ? 0x7FB2FFC0 : 0x7FB2FF40);
+		ui_overlay_text(UI_FONT_BOLD, 10.0f, x + TOOL_WIDTH * 0.5f, y + 7.0f, UI_ALIGN_CENTER,
+			usable ? 0xFFFFFFFF : 0xFFFFFF50, label);
+	}
+	ui_overlay_layer(3);
+	for (index = 0; index < overlay.edit_count; index++)
+	{
+		const struct touch_layout_control *control = &overlay.edit[index];
+		float x, y, radius;
+
+		control_place(view, control, &x, &y, &radius);
+		overlay.fade = control->shown ? 1.0f : 0.35f;
+		if (control->kind == _kind_stick)
+			draw_stick(x, y, radius);
+		else
+			draw_button(control->kind, x, y, radius, index == overlay.chosen);
+		overlay.fade = 1.0f;
+		if (index == overlay.chosen)
+			ring(x, y, radius + 3.0f, 2.5f, 0xFFD040FF);
+	}
+	ui_overlay_layer(0);
+}
+
+/* the layout file's line, over whatever is up */
+static void message_render(void)
+{
+	float width;
+
+	if (!layout_file.message[0] || SDL_GetTicks() >= layout_file.message_until)
+		return;
+	width = ui_overlay_text_width(UI_FONT_BOLD, 12.0f, layout_file.message) + 24.0f;
+	ui_overlay_layer(3);
+	ui_overlay_rect(320.0f - width * 0.5f, 372.0f, width, 24.0f, 6.0f, 0x0A1A30E8);
+	ui_overlay_outline(320.0f - width * 0.5f, 372.0f, width, 24.0f, 6.0f, 1.0f, 0x4F9DFFFF);
+	ui_overlay_text(UI_FONT_BOLD, 12.0f, 320.0f, 378.0f, UI_ALIGN_CENTER, 0xFFFFFFFF, layout_file.message);
+	ui_overlay_layer(0);
+}
+
 void touch_overlay_render(void)
 {
 	struct view view;
 	int index;
+
+	message_render();
+	if (overlay.editing && view_get(&view))
+	{
+		edit_render(&view);
+		return;
+	}
 
 	if (!overlay.shown || !view_get(&view))
 		return;
@@ -790,6 +1288,34 @@ void touch_overlay_look_read(float *delta)
 }
 
 void touch_overlay_render(void)
+{
+}
+
+void touch_overlay_edit_begin(void)
+{
+}
+
+int touch_overlay_editing(void)
+{
+	return 0;
+}
+
+void touch_overlay_edit_cancel(void)
+{
+}
+
+void touch_overlay_edit_mouse(unsigned int type, float window_x, float window_y)
+{
+	(void)type;
+	(void)window_x;
+	(void)window_y;
+}
+
+void touch_overlay_layout_export(void)
+{
+}
+
+void touch_overlay_layout_import(void)
 {
 }
 

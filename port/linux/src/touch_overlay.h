@@ -42,4 +42,23 @@ void touch_overlay_look_read(float *delta);
 the code-drawn screens are drawn) */
 void touch_overlay_render(void);
 
+/* opens the layout's editor over the menus (Controls Setup's EDIT LAYOUT:
+menu_functions.c); while it is open it takes every finger, and the menus
+take no input (ui_widget.c) */
+void touch_overlay_edit_begin(void);
+int touch_overlay_editing(void);
+
+/* the editor by the keyboard, a controller or the mouse (sdl_platform.c),
+so that it can be left without a touchscreen: leaves it unsaved (Escape,
+B), or a mouse button at a point of the window (in its units) or the mouse
+moved with it held, as a finger there */
+void touch_overlay_edit_cancel(void);
+void touch_overlay_edit_mouse(unsigned int type, float window_x, float window_y);
+
+/* the layout to a file, or from one (Controls Setup's EXPORT LAYOUT and
+IMPORT LAYOUT: menu_functions.c), in Android's layout file's form, picked
+with the system's dialog */
+void touch_overlay_layout_export(void);
+void touch_overlay_layout_import(void);
+
 #endif

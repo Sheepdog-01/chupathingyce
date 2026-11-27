@@ -78,8 +78,9 @@ enum config_environment
 };
 
 /* the longest value config_write takes (a longer one is refused, said in
-the log, and the file left as it is) */
-#define CONFIG_WRITE_MAXIMUM_VALUE 256
+the log, and the file left as it is): input.touch_layout's, 64 controls of
+up to 22 characters, is the longest */
+#define CONFIG_WRITE_MAXIMUM_VALUE 2048
 
 /* the builds a setting means something in, and is written for */
 enum
