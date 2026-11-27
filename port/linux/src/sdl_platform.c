@@ -31,6 +31,7 @@ and the debug keyboard that the game's console reads.
 #include "map_pack_folders.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,6 +61,11 @@ static unsigned char mouse_buttons_pressed[PLATFORM_MOUSE_BUTTON_COUNT];
 #ifndef HALO_ANDROID
 /* the menus' pointer (platform_ui_pointer_set_active), under input_lock */
 static struct platform_ui_pointer ui_pointer;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* the menus' pointer is the touchscreen's (touch_input.c): a finger went
+down since the mouse last clicked, turned its wheel or moved */
+static BOOL pointer_touch;
+#endif
 /* the menus' pointer put in the middle as they open (platform_ui_pointer_set_active):
 the move that warp sends isn't the player's, so it hovers nothing (it took the
 focus off the item a screen opened on, like the level select's Workshop PLAY
@@ -707,9 +713,15 @@ BOOL platform_sdl_initialize(void)
 	instead of closing the activity */
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
+#if defined(HALO_ANDROID) || defined(HALO_PORT_DESKTOP_TOUCH)
 	/* touching the screen must not aim or fire (the mouse drives the
-	controller emulation in xinput_sdl.c) */
+	controller emulation in xinput_sdl.c): a finger is touch_input.c's */
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* and a computer's pen stays a mouse, not a finger as well */
+	SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "0");
 #endif
 #ifdef HALO_GAME_BROWSER
 	/* the dedicated server and a probe play no sound and need no display
@@ -809,6 +821,31 @@ static void show_pointer(BOOL shown)
 	(void)shown;
 #endif
 }
+
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* a finger went down on the touchscreen: it drives the menus' pointer, whose
+arrow hides, and the prompts show the controller's buttons, as on Android;
+under input_lock */
+static void pointer_from_touch(void)
+{
+	platform_input_touch_used();
+	if (pointer_touch)
+		return;
+	pointer_touch = TRUE;
+	if (input_state.ui_pointer)
+		show_pointer(FALSE);
+}
+
+/* the mouse clicked, turned its wheel or moved in the menus: it drives
+their pointer again; under input_lock */
+static void pointer_from_mouse(void)
+{
+	if (!pointer_touch)
+		return;
+	pointer_touch = FALSE;
+	show_pointer(TRUE);
+}
+#endif
 
 #ifndef HALO_ANDROID
 
@@ -2717,6 +2754,13 @@ void platform_video_drawable_size(int *width, int *height)
 	SDL_GetWindowSizeInPixels(platform_window, width, height);
 }
 
+#ifdef HALO_PORT_DESKTOP_TOUCH
+float platform_video_display_scale(void)
+{
+	return platform_window ? SDL_GetWindowDisplayScale(platform_window) : 0.0f;
+}
+#endif
+
 #ifdef HALO_IOS
 /* the part of the window the picture goes in, as fractions of it (x, y,
 width, height from the top left): port/ios/src/ios_touch.m */
@@ -3783,6 +3827,12 @@ void platform_pump_events(void)
 				ui_pointer.y = event.motion.y;
 				if (!warp)
 					ui_pointer.moved = TRUE;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+				/* (moved for real, it takes the pointer back from the
+				touchscreen) */
+				if (!warp && fabsf(event.motion.xrel) + fabsf(event.motion.yrel) > 2.0f)
+					pointer_from_mouse();
+#endif
 				break;
 			}
 #endif
@@ -3825,6 +3875,10 @@ void platform_pump_events(void)
 			that resumes the game does not also fire */
 			if (input_state.ui_pointer)
 			{
+#ifdef HALO_PORT_DESKTOP_TOUCH
+				if (event.button.down)
+					pointer_from_mouse();
+#endif
 				if (event.button.down && event.button.button == SDL_BUTTON_LEFT)
 				{
 					ui_pointer.left_clicks++;
@@ -3883,6 +3937,9 @@ void platform_pump_events(void)
 #ifndef HALO_ANDROID
 			if (input_state.ui_pointer)
 			{
+#ifdef HALO_PORT_DESKTOP_TOUCH
+				pointer_from_mouse();
+#endif
 				/* whole notches: smooth-scrolling wheels send fractions */
 				ui_pointer_wheel += event.wheel.y;
 				while (ui_pointer_wheel >= 1.0f)
@@ -3910,7 +3967,7 @@ void platform_pump_events(void)
 			/* port: the held mouse let go while another window has the focus */
 			mouse_warp_release();
 #endif
-#ifdef HALO_ANDROID
+#if defined(HALO_ANDROID) || defined(HALO_PORT_DESKTOP_TOUCH)
 			touch_input_cancel();
 #endif
 			break;
@@ -3922,11 +3979,19 @@ void platform_pump_events(void)
 				platform_mouse_capture(TRUE);
 #endif
 			break;
-#ifdef HALO_ANDROID
+#if defined(HALO_ANDROID) || defined(HALO_PORT_DESKTOP_TOUCH)
 		case SDL_EVENT_FINGER_DOWN:
 		case SDL_EVENT_FINGER_MOTION:
 		case SDL_EVENT_FINGER_UP:
 		case SDL_EVENT_FINGER_CANCELED:
+#ifdef HALO_PORT_DESKTOP_TOUCH
+			/* (a touchpad's fingers are the mouse's, which SDL already
+			reports: only a touchscreen's go to the game) */
+			if (SDL_GetTouchDeviceType(event.tfinger.touchID) != SDL_TOUCH_DEVICE_DIRECT)
+				break;
+			if (event.type == SDL_EVENT_FINGER_DOWN)
+				pointer_from_touch();
+#endif
 			if (event.type == SDL_EVENT_FINGER_DOWN)
 				movie_skip_presses++;
 			touch_input_event(event.type, &event.tfinger);
@@ -4070,8 +4135,24 @@ void platform_ui_pointer_set_active(BOOL active)
 	input_state.mouse_wheel = 0.0f;
 	memset(input_state.mouse_buttons, 0, sizeof(input_state.mouse_buttons));
 	memset(mouse_buttons_pressed, 0, sizeof(mouse_buttons_pressed));
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (the touchscreen's gesture starts over; the menus take the device
+	used last, so a touch long ago does not keep the mouse from them) */
+	touch_input_menu_set_active(active != FALSE);
+	if (active)
+		pointer_touch = platform_input_touch_last();
+#endif
 	pthread_mutex_unlock(&input_lock);
 	platform_mouse_capture(!active && !input_state.mouse_released);
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (no arrow for a finger to chase, nor a warp, which would read as the
+	mouse's) */
+	if (active && pointer_touch)
+	{
+		show_pointer(FALSE);
+		return;
+	}
+#endif
 	if (active)
 	{
 		int width, height;
@@ -4137,7 +4218,8 @@ void platform_test_pointer_event(float x, float y, int button, int wheel)
 	SDL_PushEvent(&event);
 }
 
-/* what the pointer did since the last call; FALSE when it is not active */
+/* what the pointer did since the last call, the mouse's or the
+touchscreen's, whichever was used last; FALSE when it is not active */
 BOOL platform_ui_pointer_read(struct platform_ui_pointer *pointer)
 {
 	BOOL active;
@@ -4146,6 +4228,15 @@ BOOL platform_ui_pointer_read(struct platform_ui_pointer *pointer)
 	active = input_state.ui_pointer;
 	*pointer = ui_pointer;
 	pointer->left_down = (mouse_buttons_down >> SDL_BUTTON_LEFT) & 1u;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	if (pointer_touch)
+	{
+		touch_input_menu_read(pointer);
+		pointer->left_down = FALSE;
+	}
+#endif
+	/* (the mouse's clicks and notches are spent either way: its turn
+	starts afresh) */
 	ui_pointer.moved = FALSE;
 	ui_pointer.left_clicks = 0;
 	ui_pointer.right_clicks = 0;

@@ -220,6 +220,17 @@ not the Switch (its host has SDL 2 and its own reading) nor Android's
 #endif
 #endif
 
+/* the desktop builds' touchscreen (port/linux/src/touch_input.c and
+sdl_platform.c): a finger is a finger there, not SDL's mouse, and works the
+menus as Android's does. Not Android's own, whose app has its touchscreen
+already, nor a console's, whose port decides its touchscreen (the Switch's,
+the Wii U's GamePad), nor the dedicated server's, which has no screen */
+#if !defined(HALO_SERVER) && !defined(HALO_ANDROID) && \
+	!(defined(HALO_CONSOLE) || defined(HALO_SWITCH_CONSOLE) || defined(HALO_WIIU_CONSOLE) || \
+	defined(HALO_XBOX_CONSOLE) || defined(HALO_XBOX360_CONSOLE) || defined(HALO_CONSOLE_GL_LAYER))
+#define HALO_PORT_DESKTOP_TOUCH
+#endif
+
 /* text chat (port/linux/game/chat.c): the desktop builds' (HALO_GAME_BROWSER),
 and a console's with Delta Peer as a client (HALO_CONSOLE_DELTA), the
 client's part only, unless it sets HALO_CONSOLE_NO_CHAT */

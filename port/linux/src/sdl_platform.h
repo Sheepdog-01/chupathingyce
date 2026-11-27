@@ -74,6 +74,12 @@ a gamepad (an SDL_Gamepad), or NULL for the keyboard and mouse. The
 launcher's own input (launcher.c), which the controller emulation never
 sees */
 void platform_input_scheme_used(void *gamepad);
+/* the touchscreen used (the desktop builds' HALO_PORT_DESKTOP_TOUCH,
+sdl_platform.c): the prompts show the controller's buttons, as on Android,
+until a key, the mouse or a controller is used; and whether it was the
+device used last */
+void platform_input_touch_used(void);
+BOOL platform_input_touch_last(void);
 
 /* whether the game runs without anyone to answer a question (a test run, a
 null renderer, the Steam Deck's Game Mode): no message boxes */
@@ -138,6 +144,9 @@ that fit the desktop, and display.window_size's; how many. None on
 Android. */
 int platform_window_sizes(long *widths, long *heights, int maximum);
 void platform_video_drawable_size(int *width, int *height);
+/* the window's pixels to its content at 96 to the inch: 2 for a display set
+to 200% (HALO_PORT_DESKTOP_TOUCH; 0 before the window) */
+float platform_video_display_scale(void);
 /* whether the window's display shows HDR, with the desktop's white (in
 scRGB's units, 1.0 being 80 nits; 1.0 for macOS's EDR) and how many times
 brighter than it the display goes (1.0 without HDR); and whether the
@@ -222,8 +231,8 @@ struct platform_ui_pointer
 	BOOL left_down;
 };
 /* says whether a menu is up; the mouse is released for the menus (desktop),
-or the touchscreen goes to them (Android); a change of mode drops the gesture
-in progress */
+and the touchscreen goes to them (Android's, and a computer's:
+HALO_PORT_DESKTOP_TOUCH); a change of mode drops the gesture in progress */
 void platform_ui_pointer_set_active(BOOL active);
 
 /* pointer receives what the pointer did since the last call; returns

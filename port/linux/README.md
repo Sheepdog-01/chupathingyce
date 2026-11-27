@@ -408,6 +408,14 @@ the controller's Back and F2 its Start, Tab is Y, C and Q are the black and
 white buttons, and X is the right trigger (Online Games' sort). When the game continues, the mouse aims again. A mouse button that you hold from the menu does not fire until
 you push it again.
 
+A touchscreen (a tablet, or a laptop with a touch display) operates the
+menus as on Android: tap an item to select it, drag a list to scroll it, and
+tap a button in the key of a screen (for example "B = Back") to push it. A
+finger is not the mouse: a tap in a game does not fire. After a touch, the
+button prompts show the controller's buttons and the pointer's arrow hides,
+until you click, scroll or move the mouse again. A touchpad stays the mouse,
+and a pen acts as a mouse. There are no on-screen controls for play yet.
+
 ## Menus
 
 The menus are the PC version's (Halo Custom Edition's): its main menu and

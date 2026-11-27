@@ -233,6 +233,9 @@ static int last_input_scheme = 1;
 static BOOL last_input_seen = FALSE;
 /* (the kind of pad used last, for prompts that never show keys) */
 static int last_pad_scheme = 1;
+/* the touchscreen was used last (the desktop builds': the menus' pointer is
+then its, and the prompts the controller's: sdl_platform.c) */
+static BOOL last_input_touch = FALSE;
 
 int platform_input_scheme(void)
 {
@@ -314,6 +317,19 @@ void platform_input_scheme_used(void *gamepad)
 		last_input_scheme = 0;
 	}
 	last_input_seen = TRUE;
+	last_input_touch = FALSE;
+}
+
+void platform_input_touch_used(void)
+{
+	last_input_scheme = last_pad_scheme;
+	last_input_seen = TRUE;
+	last_input_touch = TRUE;
+}
+
+BOOL platform_input_touch_last(void)
+{
+	return last_input_touch;
 }
 
 /* collects the motion the game has not asked for yet; motion that nobody
@@ -344,6 +360,7 @@ static void mouse_poll(const struct platform_input_state *input)
 		{
 			last_input_scheme = 0;
 			last_input_seen = TRUE;
+			last_input_touch = FALSE;
 		}
 		/* (the wheel scrolls the console while it is open, never the
 		weapons) */
@@ -455,6 +472,7 @@ static void keyboard_gamepad(const struct platform_input_state *input, XINPUT_GA
 			{
 				last_input_scheme = 0;
 				last_input_seen = TRUE;
+				last_input_touch = FALSE;
 				break;
 			}
 		}
@@ -2813,6 +2831,7 @@ static void sdl_gamepad_state(SDL_Gamepad *gamepad, XINPUT_GAMEPAD *pad)
 			last_input_scheme = scheme_of(gamepad);
 			last_pad_scheme = last_input_scheme;
 			last_input_seen = TRUE;
+			last_input_touch = FALSE;
 #ifndef HALO_ANDROID
 			last_used_gamepad = SDL_GetGamepadID(gamepad);
 #endif
