@@ -97,6 +97,9 @@ A few people look for most:
 | `input.button_style` | The buttons prompts show: `"auto"` (the default: the controller you use), or one style for every controller: `"duke"` (the original Xbox controller's), `"xbox"`, `"playstation"` or `"switch"`. The keyboard shows its keys. The Xbox menus show their own. Settings > Video > BUTTONS, and the Delta Guide's SETTINGS. |
 | `input.button_look` | The menus' and the Guide's buttons: `"gem"` (the default) or `"flat"`. |
 | `input.hud_buttons` | The buttons in a game's prompts ("Hold X to pick up"): `"classic"` (the default: the map's own) or `"hd"` (the style's flat buttons). |
+| `input.touch_controls` | On-screen touch controls: `"on"`, `"off"` or `"auto"`. On a phone the default is `"on"`, and `"auto"` shows them only when no controller is connected. On a computer with a touchscreen the default is `"auto"`: they show in a game once you touch the screen, and hide when you use a key, the mouse or a controller. |
+| `input.touch_size`, `input.touch_opacity` | A computer's touch controls: their size (`1.0`, from `0.5` to `2`) and how solid they are (`0.6`, from `0.1` to `1`). config.toml only. |
+| `input.touch_sensitivity` | How far a swipe on a computer's touchscreen turns the view (`2.0`, from `0.25` to `8`), by the swipe's length on the screen. config.toml only. |
 | `controls.*` | Every key: `controls.jump = "Space"`, or two at once, such as `"F, Mouse 4"`. |
 | `controls.walk` | A walk key for the keyboard: held, you move at half speed, as a stick pushed halfway. Empty (the default) is none. Controls Setup: Walk. |
 | `controls.delta`, `controls.delta_button` | The key that opens the Delta Guide: `"F3"` (on a Mac, F3 or the backslash key). OPEN KEY in the Delta Guide's SETTINGS. A controller's Guide button opens it too, unless Steam or the Xbox Game Bar takes that button. |

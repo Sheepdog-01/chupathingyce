@@ -758,6 +758,11 @@ void invite_prompt_pointer(struct halo_ui_pointer const *pointer);
 /* moderation's screen: the same */
 void moderation_screen_pointer(struct halo_ui_pointer const *pointer);
 void invite_prompt_render(void);
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* port: the desktop's on-screen touch controls, over a game
+(port/linux/src/touch_overlay.c) */
+void touch_overlay_render(void);
+#endif
 #ifdef HALO_GUIDE
 /* port: the Guide (port/linux/game/guide.c), over any screen */
 boolean guide_active(void);
@@ -9823,6 +9828,9 @@ void render_ui_widgets(
 #endif
 		moderation_screen_render();
 		invite_prompt_render();
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		touch_overlay_render();
+#endif
 #if defined(HALO_GUIDE) && !defined(HALO_CONSOLE_NO_FORGE)
 		/* (the Forge menu, under the Guide) */
 		forge_menu_render();
