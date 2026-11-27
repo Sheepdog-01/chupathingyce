@@ -1,6 +1,6 @@
 # Fork only (Sheepdog-01/chupathingyce): never part of a pull request.
 #
-# Builds just the Windows game from any branch, for testing on a Surface
+# Builds just the 64-bit Windows game (windows64, the release build) from any branch, for testing on a Surface
 # without waiting on (or paying for) the other platforms. It is the Windows
 # job of build.yml cut down to the release build; keep it in step when that
 # job's toolchain steps change.
@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
 
-run-name: Windows build of ${{ inputs.ref }}
+run-name: Windows 64-bit build of ${{ inputs.ref }}
 
 permissions:
   contents: read
@@ -74,8 +74,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: fork-ccache-windows-${{ github.run_id }}
-          restore-keys: fork-ccache-windows-
+          key: fork-ccache-windows64-${{ github.run_id }}
+          restore-keys: fork-ccache-windows64-
 
       - uses: actions/cache@v4
         with:
@@ -92,8 +92,8 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: build/windows/ffmpeg
-          key: windows-ffmpeg-${{ hashFiles('tools/ffmpeg_build.py') }}
+          path: build/windows64/ffmpeg
+          key: windows64-ffmpeg-${{ hashFiles('tools/ffmpeg_build.py') }}
 
       # (bgfx's sources, which the configure fetches)
       - uses: actions/cache@v4
@@ -104,29 +104,29 @@ jobs:
 
       - name: Debug
         if: ${{ inputs.debug }}
-        run: python tools/ci_build.py windows debug
+        run: python tools/ci_build.py windows64 debug
 
       - name: Release
-        run: python tools/ci_build.py windows release
+        run: python tools/ci_build.py windows64 release
 
       - name: Compile cache
         run: ccache --show-stats
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chupathingyce-windows-release
-          path: dist/chupathingyce-windows-release
+          name: chupathingyce-windows64-release
+          path: dist/chupathingyce-windows64-release
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.debug }}
         with:
-          name: chupathingyce-windows-debug
-          path: dist/chupathingyce-windows-debug
+          name: chupathingyce-windows64-debug
+          path: dist/chupathingyce-windows64-debug
           retention-days: 7
 
       - uses: actions/cache/save@v4
         if: ${{ success() }}
         with:
           path: .ccache
-          key: fork-ccache-windows-${{ github.run_id }}
+          key: fork-ccache-windows64-${{ github.run_id }}
