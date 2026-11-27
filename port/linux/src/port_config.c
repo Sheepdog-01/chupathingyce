@@ -1079,6 +1079,10 @@ static const struct config_setting config_settings[] =
 		"On-screen touch controls: \"on\" or \"off\". \"auto\" shows them only\n"
 		"when no controller is connected (on a computer: once the touchscreen\n"
 		"is used, until a key, the mouse or a controller is)." },
+	{ "input.touch_scroll", _config_string, "\"natural\"", "HALO_TOUCH_SCROLL", _environment_value, _platform_all,
+		"Dragging a menu's list on a touchscreen: \"natural\" moves the list\n"
+		"with your finger, as on a phone (a drag up chooses rows further down);\n"
+		"\"follow\" moves the chosen row the way your finger goes." },
 	{ "input.touch_size", _config_real, "1.0", "HALO_TOUCH_SIZE", _environment_value, _platform_desktop,
 		"The touch controls' size, from 0.5 to 2." },
 	{ "input.touch_opacity", _config_real, "0.6", "HALO_TOUCH_OPACITY", _environment_value, _platform_desktop,
@@ -4983,6 +4987,7 @@ static const struct
 	{ "audio.loudness", { "xbox", "louder", NULL }, "\"xbox\"" },
 	{ "input.touch_controls", { "on", "auto", "off", NULL }, DEFAULT_TOUCH_CONTROLS },
 	{ "input.touch_style", { "labels", "buttons", NULL }, "\"labels\"" },
+	{ "input.touch_scroll", { "natural", "follow", NULL }, "\"natural\"" },
 	{ "game.console_log", { "important", "all", "none", NULL }, "\"important\"" },
 	{ "game.move_old_map_folders", { "ask", "yes", "no", NULL }, "\"ask\"" },
 	{ "network.protocol", { "auto", "opence", "delta", NULL }, NULL },
