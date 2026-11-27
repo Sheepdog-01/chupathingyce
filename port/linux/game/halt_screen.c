@@ -4,8 +4,11 @@ HALT_SCREEN.C
 The halt screen in the menus' look (halt_screen.h): the facts on the
 Guide's glass panel over the setup screen's backdrop, and a row of ways out
 under them. The left and right arrows (or the d-pad, or the left stick)
-pick one; Enter, Space or A takes it. A button held as the game stopped
-counts only once let go of, so a press meant for the game takes nothing.
+pick one; Enter, Space or A takes it. The menus' pointer works too: the
+mouse picks the way it is over and a click takes it, and a tap takes the
+way tapped. A button held as the game stopped counts only once let go of,
+so a press meant for the game takes nothing; the mouse's left button, the
+same.
 */
 
 #include "cseries.h"
@@ -21,6 +24,7 @@ counts only once let go of, so a press meant for the game takes nothing.
 #include "../src/launcher.h"
 #include "../src/port_folders.h"
 #include "halt_screen.h"
+#include "halo_ui_pointer.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -70,6 +74,13 @@ static struct
 	int sending;
 	char status[192];
 	int status_bad;
+	/* the ways' buttons as the last frame drew them, in the 640x480
+	layout (none before the first frame), for the pointer */
+	float way_left[NUMBER_OF_HALT_WAYS];
+	float way_top, way_width, way_height;
+	/* the mouse's left button let go of since the screen came up: a click
+	begun for the game takes nothing */
+	int pointer_ready;
 } halt_screen;
 
 /* ---------- private code */
@@ -153,6 +164,54 @@ static void way_take(int way)
 	}
 }
 
+/* the way whose button a layout point is on, or -1 */
+static int way_at(short x, short y)
+{
+	int index;
+
+	if (y < halt_screen.way_top || y >= halt_screen.way_top + halt_screen.way_height)
+		return -1;
+	for (index = 0; index < halt_screen.way_count; index++)
+	{
+		if (x >= halt_screen.way_left[index] && x < halt_screen.way_left[index] + halt_screen.way_width)
+			return index;
+	}
+	return -1;
+}
+
+/* the menus' pointer: the mouse over a way picks it, and a click or a tap
+on one takes it */
+static void pointer_read(void)
+{
+	struct halo_ui_pointer pointer;
+	int way;
+
+	if (!halo_ui_pointer_update(1, &pointer))
+		return;
+	if (!halt_screen.pointer_ready)
+	{
+		if (pointer.left_down)
+			return;
+		halt_screen.pointer_ready = 1;
+		pointer.left_clicks = 0;
+	}
+	if (pointer.moved && !pointer.touch)
+	{
+		way = way_at(pointer.x, pointer.y);
+		if (way >= 0)
+			halt_screen.selected = way;
+	}
+	if (pointer.left_clicks)
+	{
+		way = way_at(pointer.click_x, pointer.click_y);
+		if (way >= 0)
+		{
+			halt_screen.selected = way;
+			way_take(halt_screen.ways[way]);
+		}
+	}
+}
+
 static void input_read(void)
 {
 	unsigned int held = platform_guide_held();
@@ -165,6 +224,7 @@ static void input_read(void)
 		halt_screen.selected = (halt_screen.selected + 1) % halt_screen.way_count;
 	if (pressed & GUIDE_INPUT_A)
 		way_take(halt_screen.ways[halt_screen.selected]);
+	pointer_read();
 }
 
 static void send_poll(void)
@@ -268,6 +328,9 @@ int halt_screen_choose(void)
 	halt_screen.ways[halt_screen.way_count++] = _halt_way_quit;
 	halt_screen.selected = 0;
 	halt_screen.held = ~0u;
+	halt_screen.way_width = 0;
+	halt_screen.way_height = 0;
+	halt_screen.pointer_ready = 0;
 	/* (the first player's controller and keys are the screen's, as the
 	Guide takes them) */
 	platform_guide_capture(1);
@@ -354,9 +417,14 @@ void halt_screen_frame(struct halt_facts const *facts)
 
 	/* the ways out */
 	each = (inner_width - gap * (float)(halt_screen.way_count - 1)) / (float)halt_screen.way_count;
+	halt_screen.way_top = y;
+	halt_screen.way_width = each;
+	halt_screen.way_height = button_height;
 	for (index = 0; index < halt_screen.way_count; index++)
 	{
 		float x = inner_left + (float)index * (each + gap);
+
+		halt_screen.way_left[index] = x;
 
 		ui_style_row(x, y, each, button_height, index == halt_screen.selected);
 		ui_overlay_text(UI_FONT_MENU, 10.0f, x + each * 0.5f, y + (button_height - 10) * 0.5f, UI_ALIGN_CENTER,
