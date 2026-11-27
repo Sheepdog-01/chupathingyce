@@ -12,6 +12,8 @@ Add a unit with one line here.
   party on one team), as C89 (the consoles' compilers read it too)
 - ui_point: the mapping between the window's points and the menus'
 - touch_menu: the menus' touch gestures
+- touch_layout: input.touch_layout's reading, with crafted text (the desktop's
+  on-screen touch controls)
 - link_register: the handler of halo:// links (link_register.c, with
   discord_register.c, whose quoting and marks it shares), on a scratch
   folder (as ~/.local/share/applications): another program's handler is
@@ -59,6 +61,7 @@ UNITS = {
     "port_folders": (["-std=gnu11"], [f"{SRC}/port_folders.c"], [], False),
     "social": (C11, [f"{SRC}/social.c", f"{SRC}/discord_activity.c", f"{SRC}/delta_profile.c"],
                ["-DHALO_GAME_BROWSER"], False),
+    "touch_layout": (C11, [f"{SRC}/touch_layout.c"], [], False),
     "touch_menu": (C11, [f"{SRC}/touch_menu.c"], ["-lm"], False),
     "ui_point": (C11, [f"{SRC}/ui_point.c"], ["-lm"], False),
 }

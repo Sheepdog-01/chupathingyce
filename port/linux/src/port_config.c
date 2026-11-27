@@ -1087,6 +1087,10 @@ static const struct config_setting config_settings[] =
 		_platform_desktop,
 		"How far a swipe turns the view, from 0.25 to 8, by its length on the\n"
 		"screen." },
+	{ "input.touch_layout", _config_string, "\"\"", "HALO_TOUCH_LAYOUT", _environment_value, _platform_desktop,
+		"Where each touch control is, its size and whether it shows: \"kind,x,y,\n"
+		"size,shown\" for each, between semicolons, on a 960x540 grid. Empty:\n"
+		"the usual layout." },
 #ifdef HALO_PORT_GYRO_AIM
 	/* gyro aiming (port/linux/src/gyro_aim.c, xinput_sdl.c): the
 	controller's gyroscope, each local player from their own. Off by
