@@ -191,6 +191,8 @@ static struct
 	unsigned int buttons;
 	Uint64 pressed_ms[NUMBER_OF_INPUTS];
 	float look[2];
+	/* (the swipe's motion events, counted for the log) */
+	unsigned int look_moves;
 	/* the Hide button's: the controls put away, until Touch is pressed
 	(TouchControls.java's visible, for this run) */
 	BOOL hidden;
@@ -519,6 +521,7 @@ static void finger_move(const struct view *view, SDL_FingerID id, float x, float
 		{
 			float sensitivity = setting_real("input.touch_sensitivity", 0.25f, 8.0f, 2.0f);
 
+			overlay.look_moves++;
 			overlay.look[0] += (x - finger->last_x) * view->look_scale * sensitivity;
 			overlay.look[1] += (y - finger->last_y) * view->look_scale * sensitivity;
 		}
@@ -1290,6 +1293,41 @@ void touch_overlay_read(int *state)
 
 void touch_overlay_look_read(float *delta)
 {
+	/* (while a finger looks: how often the touchscreen moves it and the
+	game reads it, and the turn a read, logged every few seconds) */
+	{
+		static Uint64 since;
+		static unsigned int reads, moving_reads;
+		static double turned;
+		Uint64 now = SDL_GetTicksNS();
+
+		if (looking())
+		{
+			reads++;
+			if (overlay.look[0] != 0.0f || overlay.look[1] != 0.0f)
+			{
+				moving_reads++;
+				turned += hypotf(overlay.look[0], overlay.look[1]);
+			}
+		}
+		if (!since)
+			since = now;
+		if (now - since >= 5000000000ULL)
+		{
+			if (reads)
+			{
+				double seconds = (double)(now - since) * 1e-9;
+
+				platform_log("touch: swipe, %.0f moves and %.0f reads a second while looking (%.0f of them "
+					"moved), %.1f units a moving read", overlay.look_moves / seconds, reads / seconds,
+					moving_reads / seconds, moving_reads ? turned / moving_reads : 0.0);
+			}
+			since = now;
+			reads = moving_reads = 0;
+			overlay.look_moves = 0;
+			turned = 0.0;
+		}
+	}
 	delta[0] = overlay.look[0];
 	delta[1] = overlay.look[1];
 	overlay.look[0] = overlay.look[1] = 0.0f;

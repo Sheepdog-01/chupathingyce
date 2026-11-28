@@ -4179,10 +4179,29 @@ int platform_binding_capture_poll(int *input)
 /* While a menu is up the mouse is released, its pointer shows (centered when
 the menu opens) and its motion, clicks and wheel go to the menus
 (halo_ui_pointer_update, d3d8_gl.c) instead of the controller and the aim. */
+#ifdef HALO_PORT_DESKTOP_TOUCH
+/* (a step of the menus taking the pointer, logged when it keeps the game's
+thread long enough to be felt) */
+static void slow_step(const char *what, Uint64 started)
+{
+	Uint64 taken = SDL_GetTicksNS() - started;
+
+	if (taken >= 50000000ULL)
+		platform_log("touch: %s took %llu ms", what, (unsigned long long)(taken / 1000000ULL));
+}
+#endif
+
 void platform_ui_pointer_set_active(BOOL active)
 {
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	Uint64 started;
+#endif
+
 	if (!platform_window || (active != FALSE) == (input_state.ui_pointer != FALSE))
 		return;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	started = SDL_GetTicksNS();
+#endif
 	pthread_mutex_lock(&input_lock);
 	input_state.ui_pointer = active;
 	memset(&ui_pointer, 0, sizeof(ui_pointer));
@@ -4200,13 +4219,20 @@ void platform_ui_pointer_set_active(BOOL active)
 		pointer_touch = platform_input_touch_last();
 #endif
 	pthread_mutex_unlock(&input_lock);
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	slow_step(active ? "the menus' pointer" : "the game's pointer", started);
+	started = SDL_GetTicksNS();
+#endif
 	platform_mouse_capture(!active && !input_state.mouse_released);
 #ifdef HALO_PORT_DESKTOP_TOUCH
+	slow_step(active ? "letting the mouse go" : "capturing the mouse", started);
 	/* (no arrow for a finger to chase, nor a warp, which would read as the
 	mouse's) */
 	if (active && pointer_touch)
 	{
+		started = SDL_GetTicksNS();
 		show_pointer(FALSE);
+		slow_step("hiding the arrow", started);
 		return;
 	}
 #endif

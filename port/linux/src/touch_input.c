@@ -15,6 +15,8 @@ asked of the host at every finger down (host_gesture_insets).
 #include "touch_input.h"
 #include "touch_menu.h"
 #include "touch_overlay.h"
+
+#include <SDL3/SDL_timer.h>
 #include "port_config.h"
 
 #include <stdlib.h>
@@ -343,6 +345,22 @@ void touch_input_controls(XINPUT_GAMEPAD *pad, int menus)
 
 	/* (the controller is read from the first frames, before the main menu
 	is up: no game yet is no place for the controls either) */
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (the game's thread kept for a second or more between two reads: said,
+	with where the game was, to find what keeps it) */
+	{
+		static Uint64 last_read;
+		Uint64 now = SDL_GetTicksNS();
+
+		if (last_read && now - last_read >= 1000000000ULL)
+		{
+			platform_log("touch: the game's thread stopped for %llu ms (last read %s)",
+				(unsigned long long)((now - last_read) / 1000000ULL),
+				last_scene < 0 ? "none" : last_scene & _touch_scene_menus ? "in the menus" : "in a game");
+		}
+		last_read = now;
+	}
+#endif
 	scene = _touch_scene_known | touch_controls_setting() |
 		(menus || !touch_game_playing() || touch_game_cinematic_playing() ? _touch_scene_menus : 0);
 	if (scene != last_scene)
