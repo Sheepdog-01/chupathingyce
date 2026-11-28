@@ -6,8 +6,11 @@ The tablet's gyroscope for the touch controls' gyro aim on Windows
 (src/sensor/windows/SDL_windowssensor.c), but sets no report interval, so
 Windows reports it at its default: a tenth of a second, on a Surface Pro 9,
 too slow to aim by. Here the Sensor API's gyrometer is opened with the
-shortest report interval it has (SENSOR_PROPERTY_MIN_REPORT_INTERVAL), and
-its readings are kept for touch_overlay.c to take.
+shortest report interval it has (SENSOR_PROPERTY_MIN_REPORT_INTERVAL) and
+no change sensitivity (SENSOR_PROPERTY_CHANGE_SENSITIVITY: a gyrometer
+reports a reading only once it has changed by that much, which leaves a
+slow turn with a few readings a second), and its readings are kept for
+touch_overlay.c to take.
 
 The event sink follows SDL's, the readings come on the thread that opened
 the sensor (the game's, as its window's messages are pumped), and each is
@@ -44,6 +47,10 @@ static const PROPERTYKEY gyro_min_report_interval =
 	{ { 0x7f8383ec, 0xd3ec, 0x495c, { 0xa8, 0xcf, 0xb8, 0xbb, 0xe8, 0x5c, 0x29, 0x20 } }, 12 };
 static const PROPERTYKEY gyro_current_report_interval =
 	{ { 0x7f8383ec, 0xd3ec, 0x495c, { 0xa8, 0xcf, 0xb8, 0xbb, 0xe8, 0x5c, 0x29, 0x20 } }, 13 };
+/* (how far a reading must change before it is reported, for each of its
+fields) */
+static const PROPERTYKEY gyro_change_sensitivity =
+	{ { 0x7f8383ec, 0xd3ec, 0x495c, { 0xa8, 0xcf, 0xb8, 0xbb, 0xe8, 0x5c, 0x29, 0x20 } }, 5 };
 static const PROPERTYKEY gyro_rate_keys[3] =
 {
 	{ { 0x3f8a69a2, 0x07c5, 0x4e48, { 0xa9, 0x65, 0xcd, 0x79, 0x7a, 0xab, 0x56, 0xd5 } }, 10 },
@@ -202,7 +209,29 @@ static void report_interval_set(ISensor *sensor)
 		return;
 	}
 	if (SUCCEEDED(IPortableDeviceValues_SetUnsignedIntegerValue(values, &gyro_current_report_interval, asked)))
+	{
+		IPortableDeviceValues *sensitivity = NULL;
+
+		/* (every change reported: no sensitivity for any of the rates) */
+		if (SUCCEEDED(CoCreateInstance(&gyro_clsid_portable_device_values, NULL, CLSCTX_INPROC_SERVER,
+			&gyro_iid_portable_device_values, (void **)&sensitivity)))
+		{
+			int axis;
+
+			for (axis = 0; axis < 3; axis++)
+			{
+				PROPVARIANT none;
+
+				PropVariantInit(&none);
+				none.vt = VT_R8;
+				none.dblVal = 0.0;
+				IPortableDeviceValues_SetValue(sensitivity, &gyro_rate_keys[axis], &none);
+			}
+			IPortableDeviceValues_SetIPortableDeviceValuesValue(values, &gyro_change_sensitivity, sensitivity);
+			IPortableDeviceValues_Release(sensitivity);
+		}
 		ISensor_SetProperties(sensor, values, &results);
+	}
 	if (results)
 		IPortableDeviceValues_Release(results);
 	IPortableDeviceValues_Release(values);
