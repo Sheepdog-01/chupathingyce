@@ -193,6 +193,9 @@ magnetism leaves them be (player_control.c); the bullets' autoaim stays */
 int halo_linux_mouse_aiming(short gamepad_index)
 {
 	static int aim_assist;
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	static int touch_aim_assist = TRUE;
+#endif
 	static unsigned long read_at = (unsigned long)-1;
 	int aiming;
 
@@ -202,7 +205,23 @@ int halo_linux_mouse_aiming(short gamepad_index)
 	{
 		read_at = config_changes();
 		aim_assist = config_boolean("input.mouse_aim_assist");
+#ifdef HALO_PORT_DESKTOP_TOUCH
+		touch_aim_assist = config_boolean("input.touch_aim_assist");
+#endif
 	}
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (input.touch_aim_assist off: a computer's swipe aims as the mouse
+	does, the view's magnetism leaving it be, while it aimed last; less help,
+	so whatever the host's policy) */
+	if (!touch_aim_assist)
+	{
+		pthread_mutex_lock(&mouse_lock);
+		aiming = touch_aimed_ms != 0 && touch_aimed_ms >= stick_aimed_ms && touch_aimed_ms >= mouse_aimed_ms;
+		pthread_mutex_unlock(&mouse_lock);
+		if (aiming)
+			return TRUE;
+	}
+#endif
 	/* the host's policy (network.block_mouse_aim_assist, network_distributed.c)
 	turns the magnetism off for whoever aims with the mouse, whatever their
 	own setting: the mouse aims unless the right stick (or a touch) did last,
