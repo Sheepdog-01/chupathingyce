@@ -1002,8 +1002,12 @@ int touch_overlay_event(unsigned int type, const SDL_TouchFingerEvent *finger)
 
 /* ---------- aiming with the tablet's gyroscope
 
-The sensor is open only while it is used: the controls showing, not put
-away, and input.touch_gyro_aim on. Its rates, about the device's axes, are
+The sensor is opened the first time it is used (the controls showing, not
+put away, and input.touch_gyro_aim on) and stays open until
+input.touch_gyro_aim is turned off: its readings are let go while a menu
+is up. Closing Windows' sensor can keep the game's thread for seconds
+(the window greyed as not responding), so a menu opening never closes
+it. Its rates, about the device's axes, are
 turned into the screen's by how the display is rotated from its natural
 way, which gives gyro_aim.h's axes for a device held in front of you: x to
 the right, y up, z towards you. On Windows the gyrometer is read at its
@@ -1079,12 +1083,24 @@ static BOOL gyro_wanted(void)
 	return overlay.shown && !overlay.hidden && !overlay.editing && gyro.settings.enabled;
 }
 
-/* opens the gyroscope when it is wanted (once a time, and only if there is
-one), closes it when not */
+/* opens the gyroscope when it is wanted (once, and only if there is one),
+closes it when input.touch_gyro_aim is turned off; readings that come while
+it is not wanted (a menu, the controls away) are let go */
+static void gyro_take(void);
+
 static void gyro_update(void)
 {
 	if (!gyro_wanted())
 	{
+		/* (open, but not used: the turn so far let go, and the next
+		reading starts afresh) */
+		if (gyro.settings.enabled)
+		{
+			gyro_take();
+			if (gyro.last_reading)
+				gyro_reset();
+			return;
+		}
 		if (gyro.sensor)
 		{
 			SDL_CloseSensor(gyro.sensor);

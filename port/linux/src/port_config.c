@@ -1092,6 +1092,11 @@ static const struct config_setting config_settings[] =
 		_platform_desktop,
 		"How far a swipe turns the view, from 0.25 to 8, by its length on the\n"
 		"screen." },
+	{ "input.touch_aim_assist", _config_boolean, "true", "HALO_TOUCH_AIM_ASSIST", _environment_value,
+		_platform_desktop,
+		"The view's magnetism for a swipe on a computer's touchscreen, as a\n"
+		"controller's stick has (Android's swipe always has it). Off: a swipe\n"
+		"aims as the mouse does." },
 	{ "input.touch_style", _config_string, "\"labels\"", "HALO_TOUCH_STYLE", _environment_value, _platform_desktop,
 		"The touch buttons: \"labels\" (their words) or \"buttons\" (the\n"
 		"controller's buttons, as input.button_style draws them)." },

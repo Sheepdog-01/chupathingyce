@@ -772,6 +772,8 @@ TOUCH_ROWS = [
     ("LOOK SENSITIVITY:", "input.touch_sensitivity",
      [(f"{value:g}", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8)],
      "How far a swipe turns the view.", "desktop"),
+    ("AIM ASSIST:", "input.touch_aim_assist", ON_OFF,
+     "OFF lets a swipe aim without the view's magnetism.", "desktop"),
     ("BUTTONS:", "input.touch_style", [("LABELS", "labels"), ("ICONS", "buttons")],
      "Show words, or the controller's buttons.", "desktop"),
 ]

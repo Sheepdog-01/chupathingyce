@@ -80,17 +80,18 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_size" x="54" y="145" platform="desktop"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_opacity" x="54" y="169" platform="desktop"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_sensitivity" x="54" y="193" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_style" x="54" y="217" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_layout" x="54" y="241" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_export" x="54" y="265" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_import" x="54" y="289" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_aim" x="54" y="313" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_sensitivity_horizontal" x="54" y="337" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_sensitivity_vertical" x="54" y="361" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_horizontal_axis" x="54" y="385" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_invert_horizontal" x="54" y="409" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_invert_vertical" x="54" y="433" platform="desktop"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_deadzone" x="54" y="457" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_aim_assist" x="54" y="217" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_style" x="54" y="241" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_layout" x="54" y="265" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_export" x="54" y="289" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_import" x="54" y="313" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_aim" x="54" y="337" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_sensitivity_horizontal" x="54" y="361" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_sensitivity_vertical" x="54" y="385" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_horizontal_axis" x="54" y="409" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_invert_horizontal" x="54" y="433" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_invert_vertical" x="54" y="457" platform="desktop"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_gyro_deadzone" x="54" y="481" platform="desktop"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/button_bar" y="414"/>
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/button_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
@@ -532,11 +533,20 @@
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_sensitivity_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|8" setting="input.touch_sensitivity" values="0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|8" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
 	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_aim_assist" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF" platform="desktop">
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_aim_assist_label"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_aim_assist_spinner" x="320" y="1"/>
+	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_aim_assist_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="25" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_aim_assist_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ON|OFF" setting="input.touch_aim_assist" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
+		<on event="created" run="port setting load"/>
+	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/op_touch_style" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF" platform="desktop">
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_style_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_style_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_style_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="25" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_style_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="26" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_style_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="LABELS|ICONS" setting="input.touch_style" values="labels|buttons" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -569,7 +579,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_aim_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_aim_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_aim_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="26" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_aim_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="27" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_aim_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ON|OFF|ONLY ON ZOOM" setting="input.touch_gyro_aim" values="true|false|zoom" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -578,7 +588,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_horizontal_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_horizontal_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_horizontal_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="27" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_horizontal_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="28" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_horizontal_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="0.25|0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|7|8|9|10" setting="input.touch_gyro_sensitivity_horizontal" values="0.25|0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|7|8|9|10" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -587,7 +597,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_vertical_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_vertical_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_vertical_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="28" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_vertical_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="29" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_sensitivity_vertical_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="0.25|0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|7|8|9|10" setting="input.touch_gyro_sensitivity_vertical" values="0.25|0.5|0.75|1|1.25|1.5|2|2.5|3|4|5|6|7|8|9|10" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -596,7 +606,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_horizontal_axis_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_horizontal_axis_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_horizontal_axis_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="29" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_horizontal_axis_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="30" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_horizontal_axis_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="YAW|ROLL" setting="input.touch_gyro_horizontal_axis" values="yaw|roll" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -605,7 +615,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_horizontal_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_horizontal_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_horizontal_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="30" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_horizontal_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="31" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_horizontal_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="YES|NO" setting="input.touch_gyro_invert_horizontal" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -614,7 +624,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_vertical_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_vertical_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_vertical_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="31" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_vertical_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="32" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_invert_vertical_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="YES|NO" setting="input.touch_gyro_invert_vertical" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -623,7 +633,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_deadzone_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_deadzone_spinner" x="320" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_deadzone_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="32" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_deadzone_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/labels" string_index="33" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/controls_setup/touch_gyro_deadzone_spinner" type="spinner" left="3" top="2" width="147" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="OFF|0.25|0.5|0.75|1|1.5|2|3|5|10" setting="input.touch_gyro_deadzone" values="0|0.25|0.5|0.75|1|1.5|2|3|5|10" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 150 19 156">
 		<on event="created" run="port setting load"/>
@@ -654,6 +664,7 @@
 		<string text="SIZE:"/>
 		<string text="OPACITY:"/>
 		<string text="LOOK SENSITIVITY:"/>
+		<string text="AIM ASSIST:"/>
 		<string text="BUTTONS:"/>
 		<string text="GYRO AIM:"/>
 		<string text="HORIZONTAL SENSITIVITY:"/>
@@ -690,6 +701,7 @@
 		<string text="Make every control bigger or smaller."/>
 		<string text="Make the controls more or less see-through."/>
 		<string text="How far a swipe turns the view."/>
+		<string text="OFF lets a swipe aim without the view's magnetism."/>
 		<string text="Show words, or the controller's buttons."/>
 		<string text="Turn the view with the gyroscope."/>
 		<string text="How far the view turns left and right."/>
