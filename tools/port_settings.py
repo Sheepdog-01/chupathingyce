@@ -772,6 +772,12 @@ TOUCH_ROWS = [
     ("LOOK SENSITIVITY:", "input.touch_sensitivity",
      [(f"{value:g}", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8)],
      "How far a swipe turns the view.", "desktop"),
+    ("MOVE STICK:", "input.touch_stick", [("FIXED", "fixed"), ("FLOATING", "floating")],
+     "FLOATING starts the stick where your left thumb lands.", "desktop"),
+    ("LOOK WITH:", "input.touch_look", [("SWIPE", "swipe"), ("STICK", "stick")],
+     "STICK puts a second stick where your right thumb lands.", "desktop"),
+    ("CROUCH:", "input.touch_crouch", [("TOGGLE", "toggle"), ("HOLD", "hold")],
+     "TOGGLE crouches until you press it again.", "desktop"),
     ("AIM ASSIST:", "input.touch_aim_assist", ON_OFF,
      "OFF lets a swipe aim without the view's magnetism.", "desktop"),
     ("BUTTONS:", "input.touch_style", [("LABELS", "labels"), ("ICONS", "buttons")],
@@ -923,8 +929,10 @@ def _controls_rows() -> tuple:
         settings(GYRO_ROWS, 2)
     # the touchscreen's
     mark("touch")
-    settings(TOUCH_ROWS, 1)
-    for place, (key, label, function) in enumerate(TOUCH_ACTIONS, len(TOUCH_ROWS) + 1):
+    # (Android's two rows first, then the layout's, so that EDIT LAYOUT shows
+    # without scrolling, then the rest of the computer's)
+    settings(TOUCH_ROWS[:2], 1)
+    for place, (key, label, function) in enumerate(TOUCH_ACTIONS, 3):
         rows.append((f"{base}/op_touch_{key}", "desktop", place))
         extra += _widget(f"{base}/op_touch_{key}",
                          [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
@@ -935,6 +943,7 @@ def _controls_rows() -> tuple:
         extra += _widget(f"{base}/touch_{key}_label",
                          [("type", "text"), ("controller", 1), ("width", 300), ("height", 22), ("text", label),
                           ("font", "ui\\large_ui"), ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
+    settings(TOUCH_ROWS[2:], 3 + len(TOUCH_ACTIONS))
     settings(TOUCH_GYRO_ROWS, len(TOUCH_ROWS) + len(TOUCH_ACTIONS) + 1)
     # (the settings' labels and helps, by label as the settings screens';
     # the other rows' helps are menu_functions.c's own)

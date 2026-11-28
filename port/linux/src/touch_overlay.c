@@ -87,6 +87,8 @@ enum
 	_scene_menus = 1 << 1,
 	_scene_on = 1 << 2,
 	_scene_off = 1 << 3,
+	/* (a cinematic in a game, with _scene_menus: a swipe still looks) */
+	_scene_cinematic = 1 << 4,
 };
 
 /* the controls' kinds, in TouchLayout.java's order (a layout names them by
@@ -163,6 +165,18 @@ struct finger
 	int control;
 	BOOL looks;
 	float down_x, down_y, last_x, last_y;
+	/* a stick's finger: which (STICK_MOVE, the left stick; STICK_LOOK, the
+	right), and the stick's center, where the finger went down for a
+	floating one (input.touch_stick, input.touch_look) */
+	int stick;
+	float origin_x, origin_y;
+};
+
+enum
+{
+	STICK_NONE,
+	STICK_MOVE,
+	STICK_LOOK,
 };
 
 /* the picture as the controls lay out over it: its left edge and width in
@@ -194,6 +208,10 @@ static struct
 	/* the Hide button's: the controls put away, until Touch is pressed
 	(TouchControls.java's visible, for this run) */
 	BOOL hidden;
+	/* a cinematic: no controls drawn, a swipe anywhere looks */
+	BOOL look_only;
+	/* input.touch_crouch "toggle": Crouch held down until pressed again */
+	BOOL crouched;
 	/* the layout being edited (touch_overlay_edit_begin): a copy of it, the
 	control chosen, the finger dragging it and its offset from the control's
 	center (on the grid), and the panel's button a finger is on */
@@ -257,6 +275,14 @@ static float setting_real(const char *name, float minimum, float maximum, float 
 	if (value != value)
 		return fallback;
 	return value < minimum ? minimum : value > maximum ? maximum : (float)value;
+}
+
+/* a word setting is this word */
+static BOOL setting_is(const char *name, const char *word)
+{
+	const char *value = config_string(name);
+
+	return value && !strcmp(value, word);
 }
 
 /* FALSE while the picture's place is not known (no window yet) */
@@ -347,11 +373,16 @@ static void publish(void)
 		if (control < 0)
 			continue;
 		kind = overlay.controls[control].kind;
+		/* (a toggled Crouch is held by the toggle, not the finger) */
+		if (kind == _kind_crouch && setting_is("input.touch_crouch", "toggle"))
+			continue;
 		if (kinds[kind].button >= 0)
 			overlay.buttons |= 1u << kinds[kind].button;
 		if (kinds[kind].trigger >= 0)
 			overlay.axes[kinds[kind].trigger] = 32767;
 	}
+	if (overlay.crouched)
+		overlay.buttons |= 1u << kinds[_kind_crouch].button;
 	after = input_bits(overlay.axes, overlay.buttons);
 	for (index = 0; index < NUMBER_OF_INPUTS; index++)
 	{
@@ -360,13 +391,43 @@ static void publish(void)
 	}
 }
 
-static void stick_move(const struct view *view, int control, float x, float y)
+/* the layout's stick, or NO_CONTROL (hidden, or none) */
+static int stick_control(void)
 {
-	float center_x, center_y, radius, dx, dy, length;
+	int index;
 
-	control_place(view, &overlay.controls[control], &center_x, &center_y, &radius);
-	dx = (x - center_x) / radius;
-	dy = (y - center_y) / radius;
+	for (index = 0; index < overlay.count; index++)
+	{
+		if (overlay.controls[index].kind == _kind_stick && overlay.controls[index].shown)
+			return index;
+	}
+	return NO_CONTROL;
+}
+
+/* a stick's size: the layout's stick's, or its kind's when it is hidden
+(a floating stick, or the look stick, still has one) */
+static float stick_radius(const struct view *view)
+{
+	int stick = stick_control();
+	float x, y, radius;
+
+	if (stick != NO_CONTROL)
+	{
+		control_place(view, &overlay.controls[stick], &x, &y, &radius);
+		return radius;
+	}
+	return kinds[_kind_stick].radius * view->scale * setting_real("input.touch_size", 0.5f, 2.0f, 1.0f);
+}
+
+/* a stick's finger at x, y: its axes (the left stick's 0 and 1, the
+right's 2 and 3) by how far it is from the stick's center */
+static void stick_move(const struct view *view, const struct finger *finger, float x, float y)
+{
+	float radius = stick_radius(view), dx, dy, length;
+	int axis = finger->stick == STICK_LOOK ? 2 : 0;
+
+	dx = (x - finger->origin_x) / radius;
+	dy = (y - finger->origin_y) / radius;
 	length = sqrtf(dx * dx + dy * dy);
 	if (length < STICK_DEAD_ZONE)
 		dx = dy = 0.0f;
@@ -375,8 +436,21 @@ static void stick_move(const struct view *view, int control, float x, float y)
 		dx /= length;
 		dy /= length;
 	}
-	overlay.axes[0] = (int)lroundf(dx * 32767.0f);
-	overlay.axes[1] = (int)lroundf(dy * 32767.0f);
+	overlay.axes[axis] = (int)lroundf(dx * 32767.0f);
+	overlay.axes[axis + 1] = (int)lroundf(dy * 32767.0f);
+}
+
+/* the stick a finger holds, or NULL */
+static struct finger *stick_finger(int stick)
+{
+	int index;
+
+	for (index = 0; index < overlay.finger_count; index++)
+	{
+		if (overlay.fingers[index].stick == stick)
+			return &overlay.fingers[index];
+	}
+	return NULL;
 }
 
 /* every finger let go: the stick back to its center, nothing held */
@@ -384,6 +458,8 @@ static void release_all(void)
 {
 	overlay.finger_count = 0;
 	memset(overlay.axes, 0, sizeof(overlay.axes));
+	/* (a toggled Crouch is let go too: a menu, the controls away) */
+	overlay.crouched = FALSE;
 	overlay.look[0] = overlay.look[1] = 0.0f;
 	publish();
 }
@@ -416,7 +492,7 @@ static int control_at(const struct view *view, float x, float y)
 	{
 		for (index = 0; index < overlay.finger_count; index++)
 		{
-			if (overlay.fingers[index].control == stick)
+			if (overlay.fingers[index].stick == STICK_MOVE)
 				return NO_CONTROL;
 		}
 	}
@@ -467,6 +543,20 @@ static void finger_down(const struct view *view, SDL_FingerID id, float x, float
 
 	if (overlay.finger_count == MAXIMUM_FINGERS || finger_find(id))
 		return;
+	/* (a cinematic: one finger looks, wherever it is) */
+	if (overlay.look_only)
+	{
+		if (looking())
+			return;
+		finger = &overlay.fingers[overlay.finger_count++];
+		memset(finger, 0, sizeof(*finger));
+		finger->id = id;
+		finger->control = NO_CONTROL;
+		finger->looks = TRUE;
+		finger->down_x = finger->last_x = x;
+		finger->down_y = finger->last_y = y;
+		return;
+	}
 	/* (Hide puts the controls away, Touch brings them back; while they are
 	away no finger plays) */
 	toggle_place(view, &toggle_x, &toggle_y, &toggle_radius);
@@ -479,18 +569,51 @@ static void finger_down(const struct view *view, SDL_FingerID id, float x, float
 	if (overlay.hidden)
 		return;
 	control = control_at(view, x, y);
-	/* (away from the controls, one finger turns the view; another does
-	nothing) */
-	if (control == NO_CONTROL && looking())
-		return;
-	finger = &overlay.fingers[overlay.finger_count++];
-	finger->id = id;
-	finger->control = control;
-	finger->looks = control == NO_CONTROL;
-	finger->down_x = finger->last_x = x;
-	finger->down_y = finger->last_y = y;
-	if (control != NO_CONTROL && overlay.controls[control].kind == _kind_stick)
-		stick_move(view, control, x, y);
+	{
+		/* (away from the buttons: on the left half the stick, if it floats
+		(input.touch_stick "floating") and no finger has it; on the right
+		half the look stick (input.touch_look "stick"), or else one finger
+		turns the view, another nothing) */
+		BOOL left = x < view->left + view->width * 0.5f;
+		int stick = STICK_NONE;
+
+		if (control != NO_CONTROL && overlay.controls[control].kind == _kind_stick)
+			stick = STICK_MOVE;
+		else if (control == NO_CONTROL && left && setting_is("input.touch_stick", "floating") &&
+			!stick_finger(STICK_MOVE))
+			stick = STICK_MOVE;
+		else if (control == NO_CONTROL && !left && setting_is("input.touch_look", "stick") &&
+			!stick_finger(STICK_LOOK))
+			stick = STICK_LOOK;
+		if (control == NO_CONTROL && stick == STICK_NONE && looking())
+			return;
+		finger = &overlay.fingers[overlay.finger_count++];
+		memset(finger, 0, sizeof(*finger));
+		finger->id = id;
+		finger->control = stick == STICK_NONE ? control : NO_CONTROL;
+		finger->looks = control == NO_CONTROL && stick == STICK_NONE;
+		finger->down_x = finger->last_x = x;
+		finger->down_y = finger->last_y = y;
+		finger->stick = stick;
+		finger->origin_x = x;
+		finger->origin_y = y;
+		/* (a fixed stick's center is its place; a floating one's, and the
+		look stick's, where the finger went down) */
+		if (control != NO_CONTROL && stick == STICK_MOVE && !setting_is("input.touch_stick", "floating"))
+		{
+			float radius;
+
+			control_place(view, &overlay.controls[control], &finger->origin_x, &finger->origin_y, &radius);
+		}
+		if (stick != STICK_NONE)
+			stick_move(view, finger, x, y);
+		/* (a toggled Crouch: each press turns it over) */
+		if (control != NO_CONTROL && overlay.controls[control].kind == _kind_crouch &&
+			setting_is("input.touch_crouch", "toggle"))
+		{
+			overlay.crouched = !overlay.crouched;
+		}
+	}
 	publish();
 }
 
@@ -500,9 +623,9 @@ static void finger_move(const struct view *view, SDL_FingerID id, float x, float
 
 	if (!finger)
 		return;
-	if (finger->control != NO_CONTROL && overlay.controls[finger->control].kind == _kind_stick)
+	if (finger->stick != STICK_NONE)
 	{
-		stick_move(view, finger->control, x, y);
+		stick_move(view, finger, x, y);
 	}
 	else
 	{
@@ -533,10 +656,21 @@ static void finger_up(SDL_FingerID id)
 
 	if (!finger)
 		return;
-	if (finger->control != NO_CONTROL && overlay.controls[finger->control].kind == _kind_stick)
+	if (finger->stick == STICK_MOVE)
 		overlay.axes[0] = overlay.axes[1] = 0;
+	else if (finger->stick == STICK_LOOK)
+		overlay.axes[2] = overlay.axes[3] = 0;
 	*finger = overlay.fingers[--overlay.finger_count];
 	publish();
+}
+
+/* a cinematic in a game, by input.touch_controls and the device used last:
+no controls, but a swipe looks */
+static BOOL look_only_now(void)
+{
+	if (!(overlay.scene & _scene_known) || !(overlay.scene & _scene_cinematic) || (overlay.scene & _scene_off))
+		return FALSE;
+	return (overlay.scene & _scene_on) || platform_input_touch_last();
 }
 
 /* whether the controls show now: in a game, and by input.touch_controls
@@ -973,8 +1107,13 @@ int touch_overlay_event(unsigned int type, const SDL_TouchFingerEvent *finger)
 	theirs) */
 	if (type == SDL_EVENT_FINGER_DOWN)
 	{
+		BOOL look_only = look_only_now();
+
 		overlay.shown = shown_now();
-		if (!overlay.shown)
+		if (look_only != overlay.look_only)
+			release_all();
+		overlay.look_only = look_only;
+		if (!overlay.shown && !overlay.look_only)
 			return 0;
 	}
 	else if (!finger_find(finger->fingerID))
@@ -1262,10 +1401,11 @@ void touch_overlay_scene(int scene)
 	overlay.scene = scene;
 	shown = shown_now();
 	/* (hidden: what the fingers held is let go, and a menu or cinematic
-	that comes up takes them) */
-	if (overlay.shown && !shown)
+	that comes up takes them; a cinematic's look the same) */
+	if ((overlay.shown && !shown) || overlay.look_only != look_only_now())
 		release_all();
 	overlay.shown = shown;
+	overlay.look_only = look_only_now();
 	gyro_update();
 	file_update();
 }
@@ -1323,11 +1463,12 @@ static void ring(float x, float y, float radius, float thickness, unsigned int c
 }
 
 /* the stick: its ring, and the island the finger moves, lit from above */
-static void draw_stick(float x, float y, float radius)
+/* a stick (its axes from axis: the left stick's 0, the right's 2) */
+static void draw_stick(float x, float y, float radius, int axis)
 {
 	float island = radius * 0.45f;
-	float island_x = x + (float)overlay.axes[0] / 32767.0f * (radius - island * 0.5f);
-	float island_y = y + (float)overlay.axes[1] / 32767.0f * (radius - island * 0.5f);
+	float island_x = x + (float)overlay.axes[axis] / 32767.0f * (radius - island * 0.5f);
+	float island_y = y + (float)overlay.axes[axis + 1] / 32767.0f * (radius - island * 0.5f);
 
 	circle_gradient(x, y, radius, faded(0x2A2E33A0, 1.0f), faded(0x0E1013A0, 1.0f));
 	ring(x, y, radius, radius * 0.04f, faded(0xFFFFFF90, 1.0f));
@@ -1446,7 +1587,7 @@ static void edit_render(const struct view *view)
 		control_place(view, control, &x, &y, &radius);
 		overlay.fade = control->shown ? 1.0f : 0.35f;
 		if (control->kind == _kind_stick)
-			draw_stick(x, y, radius);
+			draw_stick(x, y, radius, 0);
 		else
 			draw_button(control->kind, x, y, radius, index == overlay.chosen);
 		overlay.fade = 1.0f;
@@ -1507,10 +1648,36 @@ void touch_overlay_render(void)
 		control_place(&view, control, &x, &y, &radius);
 		for (finger = 0; finger < overlay.finger_count; finger++)
 			held |= overlay.fingers[finger].control == index;
+		/* (a toggled Crouch shows held while it is) */
+		if (control->kind == _kind_crouch && setting_is("input.touch_crouch", "toggle"))
+			held = overlay.crouched;
 		if (control->kind == _kind_stick)
-			draw_stick(x, y, radius);
+		{
+			/* (a floating stick is where its finger went down) */
+			struct finger const *move = stick_finger(STICK_MOVE);
+
+			if (move)
+			{
+				x = move->origin_x;
+				y = move->origin_y;
+			}
+			draw_stick(x, y, radius, 0);
+		}
 		else
+		{
 			draw_button(control->kind, x, y, radius, held);
+		}
+	}
+	/* the floating sticks that have no place: the left one with the layout's
+	stick hidden, and the look stick, where their fingers went down */
+	{
+		struct finger const *move = stick_finger(STICK_MOVE), *look = stick_finger(STICK_LOOK);
+		float radius = stick_radius(&view);
+
+		if (move && stick_control() == NO_CONTROL)
+			draw_stick(move->origin_x, move->origin_y, radius, 0);
+		if (look)
+			draw_stick(look->origin_x, look->origin_y, radius, 2);
 	}
 }
 

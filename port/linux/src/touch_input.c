@@ -268,6 +268,8 @@ enum
 	the touchscreen was used last on a computer) */
 	_touch_scene_on = 1 << 2,
 	_touch_scene_off = 1 << 3,
+	/* a cinematic in a game (the desktop's controls: touch_overlay.c) */
+	_touch_scene_cinematic = 1 << 4,
 };
 
 /* the controls' side, Android's app or touch_overlay.c */
@@ -345,6 +347,12 @@ void touch_input_controls(XINPUT_GAMEPAD *pad, int menus)
 	is up: no game yet is no place for the controls either) */
 	scene = _touch_scene_known | touch_controls_setting() |
 		(menus || !touch_game_playing() || touch_game_cinematic_playing() ? _touch_scene_menus : 0);
+#ifdef HALO_PORT_DESKTOP_TOUCH
+	/* (a cinematic in a game, no menu over it: the desktop's controls take a
+	swipe to look; Android's app does not know the bit) */
+	if (!menus && touch_game_playing() && touch_game_cinematic_playing())
+		scene |= _touch_scene_cinematic;
+#endif
 	if (scene != last_scene)
 	{
 		platform_log("touch: %s, input.touch_controls %s", scene & _touch_scene_menus ? "menus" : "in a game",

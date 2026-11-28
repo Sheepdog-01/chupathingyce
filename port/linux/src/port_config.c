@@ -1092,6 +1092,18 @@ static const struct config_setting config_settings[] =
 		_platform_desktop,
 		"How far a swipe turns the view, from 0.25 to 8, by its length on the\n"
 		"screen." },
+	{ "input.touch_stick", _config_string, "\"fixed\"", "HALO_TOUCH_STICK", _environment_value, _platform_desktop,
+		"The touch controls' movement stick: \"fixed\" where the layout puts\n"
+		"it, or \"floating\": its center where a finger goes down on the left\n"
+		"half of the screen, away from the buttons." },
+	{ "input.touch_look", _config_string, "\"swipe\"", "HALO_TOUCH_LOOK", _environment_value, _platform_desktop,
+		"Looking with the touch controls: \"swipe\" turns the view as far as a\n"
+		"finger moves; \"stick\" puts a second stick where a finger goes down\n"
+		"on the right half, away from the buttons, as a controller's right\n"
+		"stick." },
+	{ "input.touch_crouch", _config_string, "\"toggle\"", "HALO_TOUCH_CROUCH", _environment_value, _platform_desktop,
+		"The touch controls' Crouch: \"toggle\" (each press crouches or stands)\n"
+		"or \"hold\" (crouched while held)." },
 	{ "input.touch_aim_assist", _config_boolean, "true", "HALO_TOUCH_AIM_ASSIST", _environment_value,
 		_platform_desktop,
 		"The view's magnetism for a swipe on a computer's touchscreen, as a\n"
@@ -5020,6 +5032,9 @@ static const struct
 	{ "audio.loudness", { "xbox", "louder", NULL }, "\"xbox\"" },
 	{ "input.touch_controls", { "on", "auto", "off", NULL }, DEFAULT_TOUCH_CONTROLS },
 	{ "input.touch_style", { "labels", "buttons", NULL }, "\"labels\"" },
+	{ "input.touch_stick", { "fixed", "floating", NULL }, "\"fixed\"" },
+	{ "input.touch_look", { "swipe", "stick", NULL }, "\"swipe\"" },
+	{ "input.touch_crouch", { "toggle", "hold", NULL }, "\"toggle\"" },
 	{ "input.touch_scroll", { "natural", "follow", NULL }, "\"natural\"" },
 	{ "game.console_log", { "important", "all", "none", NULL }, "\"important\"" },
 	{ "game.move_old_map_folders", { "ask", "yes", "no", NULL }, "\"ask\"" },
